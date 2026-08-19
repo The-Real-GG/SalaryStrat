@@ -63,27 +63,47 @@ The main objectives of this project are:
 
 ## 🏗 System Architecture & Workflow
 
-[ Dual/Single Salary Input ] ──> [ Estimated Bonus Parser ]
-                                              │
-                                              ▼
-                                 [ Net Income Deductions ]
-                                 ├── Fixed Bills & Insurance
-                                 └── Lifestyle Adjuster (Fun/Misc)
-                                              │
-                                              ▼
-                                 [ Tax-Advantaged Cascade ]
-                                 ├── 1. 401(k) Employer Match
-                                 ├── 2. Max HSA Contribution
-                                 ├── 3. Max Roth/Traditional IRA
-                                 └── 4. Max Remaining 401(k) Limit
-                                              │
-                                              ▼
-                                 [ Surplus Discretionary Capital ]
-                                 ├── Passive Index Funds / Taxable
-                                 └── Day Trading Risk Allocation
-                                              │
-                                              ▼
-                                 [ Monte Carlo Risk Simulation ]
-                                              │
-                                              ▼
-                                 [ X-Year Compound Forecast ]
+┌──────────────────────────────┐
+│  Dual/Single Salary Input    │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│    Estimated Bonus Parser    │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│    Net Income Deductions     │
+├──────────────────────────────┤
+│ ├── Fixed Bills & Insurance  │
+│ └── Lifestyle Adjuster       │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│    Tax-Advantaged Cascade    │
+├──────────────────────────────┤
+│ ├── 1. 401(k) Employer Match │
+│ ├── 2. Max HSA Contribution  │
+│ ├── 3. Max Roth/Trad IRA     │
+│ └── 4. Max Remaining 401(k)  │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ Surplus Discretionary Capital│
+├──────────────────────────────┤
+│ ├── Passive Index Funds      │
+│ └── Day Trading Allocation   │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ Monte Carlo Risk Simulation  │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│  X-Year Compound Forecast    │
+└──────────────────────────────┘
