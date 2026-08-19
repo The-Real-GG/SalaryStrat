@@ -63,6 +63,7 @@ The main objectives of this project are:
 
 ## 🏗 System Architecture & Workflow
 
+```text
 ┌──────────────────────────────┐
 │  Dual/Single Salary Input    │
 └──────────────┬───────────────┘
