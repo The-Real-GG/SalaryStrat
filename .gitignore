@@ -1,0 +1,25 @@
+# Python / Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables & secrets (NEVER commit these!)
+.env
+.env.local
+*.env
+
+# IDE & Editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database & OS files
+*.sqlite3
+*.db
+.DS_Store
+Thumbs.db
