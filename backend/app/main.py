@@ -22,6 +22,6 @@ def home():
 
 
 app.include_router(
-    users.router, prefix="/robots", tags=["Robots"]
+    users.router, prefix="/users", tags=["Users"]
 
 )
