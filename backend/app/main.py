@@ -8,7 +8,7 @@ from backend.app.routers import users
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
-    title="Oil Testing Fleet Server",
+    title="Financial Advisor",
     version="1.0.0"
 )
 
@@ -16,7 +16,7 @@ app = FastAPI(
 @app.get("/")
 def home():
     return {
-        "server": "Fleet Server",
+        "server": "Finance Server",
         "status": "Running"
     }
 
