@@ -1,11 +1,25 @@
+"""
+my notes:
+
+- DEFAULT_TARGET_SAVINGS_RATE / DEFAULT_MIN_SAVINGS_RATE constants: baseline fallback thresholds
+- PRETAX_CATEGORIES dict: pre-configured pre-tax deduction types
+- PreTaxContribution.amount field: monthly dollar amount
+- PreTaxContribution.category field: e.g. 401k hsa fsa pension other
+- reverse_engineer_savings_rate function: calculates the exact savings rate required to achieve a target monthly savings dollar goal
+- post_tax_surplus / total_monthly_savings logic: cash flow calculations
+- target_savings_rate if block: reverse engineer target savings rate
+- status classification if block: classifying current savings status
+- shortfall calculation: how short are they savings wise
+- if __name__ == "__main__": example test case for testing
+- target_monthly_savings_goal parameter in main: reverse-engineers target rate
+"""
+
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any
 
-# Baseline fallback thresholds
 DEFAULT_TARGET_SAVINGS_RATE = 0.20
 DEFAULT_MIN_SAVINGS_RATE = 0.10
 
-# Pre-configured pre-tax deduction types
 PRETAX_CATEGORIES = {
     "401K": "401(k) / 403(b) Retirement Contribution",
     "HSA": "Health Savings Account",
@@ -18,12 +32,11 @@ PRETAX_CATEGORIES = {
 @dataclass
 class PreTaxContribution:
     name: str
-    amount: float  # Monthly dollar amount
-    category: str = "OTHER"  # e.g., '401K', 'HSA', 'FSA', 'PENSION', 'OTHER'
+    amount: float
+    category: str = "OTHER"
 
 
-# Calculates the exact savings rate required to achieve a target monthly savings dollar goal.
-def reverse_engineer_savings_rate(effective_income: float,required_monthly_savings: float) -> float:
+def reverse_engineer_savings_rate(effective_income: float, required_monthly_savings: float) -> float:
     if effective_income <= 0:
         return 0.0
     return round(required_monthly_savings / effective_income, 4)
@@ -57,12 +70,10 @@ def calculate_savings_metrics(net_monthly_income: float,
             "target_source": "Default Baseline",
         }
 
-    # cash flow calculations
     post_tax_surplus = net_monthly_income - monthly_expenses
     total_monthly_savings = post_tax_surplus + total_pre_tax_savings
     effective_savings_rate = total_monthly_savings / effective_income
 
-    # reverse engineer target savings rate
     if target_monthly_savings_goal is not None and target_monthly_savings_goal > 0:
         target_savings_rate = reverse_engineer_savings_rate(effective_income, target_monthly_savings_goal)
         target_source = f"Reverse-Engineered Goal (${target_monthly_savings_goal:,.2f}/mo)"
@@ -73,7 +84,6 @@ def calculate_savings_metrics(net_monthly_income: float,
         target_savings_rate = DEFAULT_TARGET_SAVINGS_RATE
         target_source = "Default Baseline (20%)"
 
-    # classifying current savings status
     if effective_savings_rate >= target_savings_rate:
         status = "On Track" if target_monthly_savings_goal else "Strong"
     elif effective_savings_rate >= DEFAULT_MIN_SAVINGS_RATE:
@@ -83,10 +93,8 @@ def calculate_savings_metrics(net_monthly_income: float,
     else:
         status = "Deficit"
 
-    # how short are they savings wise
     target_required_savings = effective_income * target_savings_rate
     shortfall = max(0.0, target_required_savings - total_monthly_savings)
-
 
     pre_tax_summary = [
         {
@@ -115,8 +123,6 @@ def calculate_savings_metrics(net_monthly_income: float,
 
 
 if __name__ == "__main__":
-    # Example Test Case for testing:
-
     sample_pretax = [
         PreTaxContribution(name="Company 401k", amount=400.0, category="401K"),
         PreTaxContribution(name="Health Savings Account", amount=100.0, category="HSA"),
@@ -125,7 +131,7 @@ if __name__ == "__main__":
     results = calculate_savings_metrics(
         net_monthly_income=4500.0,
         monthly_expenses=3200.0,
-        target_monthly_savings_goal=1500.0,  # Reverse-engineers target rate!
+        target_monthly_savings_goal=1500.0,
     )
 
     print("--- Flexible Savings Engine Analysis ---")

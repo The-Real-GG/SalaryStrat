@@ -1,19 +1,33 @@
+"""
+notes:
+
+- DEFAULT_MIN_TARGET_MONTHS / DEFAULT_STANDARD_TARGET_MONTHS / DEFAULT_MAX_TARGET_MONTHS constant variables: default fallback targets in months
+- calculate_emergency_fund_metrics function: calculates emergency fund adequacy shortfall timeline to target and cash drag risk
+- job_stability parameter: accepted options are stable variable freelance
+- base_expense assignment: use essential expenses if provided otherwise fallback to general expenses
+- job stability adjust check: adjust recommended target months based on job stability if user didnt override
+- current_months / target_amount / shortfall logic: runway calculations
+- max_recommended_amount / cash_drag_amount logic: cash drag excess cash over 12 months of expenses
+- status check if block: status determination
+- months_to_target calculation: estimated months to reach target
+- months_to_target = float("inf"): cannot reach target without allocated savings
+- if __name__ == "__main__": example test case
+"""
+
 from typing import Dict, Any, Optional
 
-# the default fallback targets in months
 DEFAULT_MIN_TARGET_MONTHS = 3.0
 DEFAULT_STANDARD_TARGET_MONTHS = 6.0
 DEFAULT_MAX_TARGET_MONTHS = 12.0
 
-# Calculates emergency fund adequacy, shortfall, timeline to target, and cash drag risk.
+
 def calculate_emergency_fund_metrics(current_liquid_savings: float,
                                      monthly_expenses: float,
                                      essential_monthly_expenses: Optional[float] = None,
                                      target_months: float = DEFAULT_STANDARD_TARGET_MONTHS,
                                      monthly_allocated_savings: float = 0.0,
-                                     job_stability: str = "STABLE",   # 'STABLE', 'VARIABLE', 'FREELANCE'
+                                     job_stability: str = "STABLE",
                                      ) -> Dict[str, Any]:
-    # Use essential expenses if provided otherwise fallback to general expenses
     base_expense = essential_monthly_expenses if essential_monthly_expenses and essential_monthly_expenses > 0 else monthly_expenses
 
     if base_expense <= 0:
@@ -27,23 +41,19 @@ def calculate_emergency_fund_metrics(current_liquid_savings: float,
             "cash_drag_amount": 0.0,
         }
 
-    # 1. Adjust recommended target months based on job stability if user didn't override
     if target_months == DEFAULT_STANDARD_TARGET_MONTHS:
         if job_stability.upper() == "VARIABLE":
             target_months = 6.0
         elif job_stability.upper() == "FREELANCE":
             target_months = 9.0
 
-    # 2. Runway calculations
     current_months = current_liquid_savings / base_expense
     target_amount = base_expense * target_months
     shortfall = max(0.0, target_amount - current_liquid_savings)
 
-    # 3. Cash drag (excess cash over 12 months of expenses)
     max_recommended_amount = base_expense * DEFAULT_MAX_TARGET_MONTHS
     cash_drag_amount = max(0.0, current_liquid_savings - max_recommended_amount)
 
-    # 4. Status determination
     if current_months >= DEFAULT_MAX_TARGET_MONTHS:
         status = "Overfunded (Cash Drag Risk)"
     elif current_months >= target_months:
@@ -55,13 +65,12 @@ def calculate_emergency_fund_metrics(current_liquid_savings: float,
     else:
         status = "Critical (No Reserves)"
 
-    # 5. Estimated months to reach target
     if shortfall == 0.0:
         months_to_target = 0.0
     elif monthly_allocated_savings > 0:
         months_to_target = round(shortfall / monthly_allocated_savings, 1)
     else:
-        months_to_target = float("inf")  # Cannot reach target without allocated savings
+        months_to_target = float("inf")
 
     return {
         "current_liquid_savings": round(current_liquid_savings, 2),
@@ -78,7 +87,6 @@ def calculate_emergency_fund_metrics(current_liquid_savings: float,
 
 
 if __name__ == "__main__":
-    # example tc
     res = calculate_emergency_fund_metrics(
         current_liquid_savings=7000.0,
         monthly_expenses=3500.0,
