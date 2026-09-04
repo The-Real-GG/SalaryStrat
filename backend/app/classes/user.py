@@ -22,12 +22,14 @@ class User:
         print("register user: " + self.name)
         data = {
             "user_id": self.user_id,
+            "name": self.name,
             "email": self.email,
             "password": self.password,
+            "salary": self.salary,
             "age": self.age,
             "gender": self.gender,
-            "salary": self.salary,
-            "name": self.name,
+
+
             "phone": self.phone,
             "address": self.address,
             "city": self.city,
@@ -37,7 +39,7 @@ class User:
         }
 
         try:
-            response = requests.post("http://127.0.0.1:8000/user/register", json=data, timeout=5)
+            response = requests.post("http://127.0.0.1:8000/users/register", json=data, timeout=5)
             print (response.status_code)
             print (response.text)
             print (response.json())

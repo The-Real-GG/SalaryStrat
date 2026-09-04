@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 class UserRegister(BaseModel):
-    user_id: str
+    user_id: int
     name: str
     email: str
     password: str
