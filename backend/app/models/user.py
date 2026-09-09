@@ -16,7 +16,6 @@ class User(Base):
     city = Column(String(255))
     state = Column(String(255))
     zip_code = Column(String(255))
-    created_at = Column(DateTime)
-    
+
 
 #work on users

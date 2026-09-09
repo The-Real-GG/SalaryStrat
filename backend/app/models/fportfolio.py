@@ -17,3 +17,5 @@ class FinancialPortfolio(Base):
     state = Column(String(255))
     zip_code = Column(String(255))
     created_at = Column(DateTime)
+
+    #Work on this over the weekend
