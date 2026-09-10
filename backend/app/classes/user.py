@@ -4,7 +4,7 @@ import requests
 
 
 class User:
-    def __init__(self, user_id, email, password, age, gender, salary, name, phone, address, city, state, zip_code):
+    def __init__(self, user_id, email, password, age, gender, salary, name, phone, address, city, state, zip_code, financial_portfolio):
         self.email = email
         self.user_id = user_id
         self.password = password
@@ -17,6 +17,7 @@ class User:
         self.city = city
         self.state = state
         self.zip_code = zip_code
+        self.financial_portfolio = financial_portfolio
 
     def register_user(self):
         print("register user: " + self.name)

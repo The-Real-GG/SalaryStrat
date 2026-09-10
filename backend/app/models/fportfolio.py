@@ -5,6 +5,9 @@ class FinancialPortfolio(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True)
     monthly_salary = Column(Double)
+    monthly_rent = Column(Double)
+    monthly_utility_expense = Column(Double)
+    
     name = Column(String(255))
     email = Column(String(255))
     password = Column(String(255))
