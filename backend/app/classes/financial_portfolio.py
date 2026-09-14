@@ -3,4 +3,5 @@ class FinancialPortfolio:
         self.monthly_salary = monthly_salary
         self.monthly_expenses = monthly_expenses
         self.monthly_rent = monthly_rent
+        self.roth_ira = roth_ira
 
