@@ -64,8 +64,7 @@ def calculate_payoff_timeline(balance: float, apr: float, monthly_payment: float
 def analyze_debts(
         debts: List[DebtItem],
         net_monthly_income: float,
-        high_interest_threshold: float = DEFAULT_HIGH_INTEREST_THRESHOLD,
-) -> Dict[str, Any]:
+        high_interest_threshold: float = DEFAULT_HIGH_INTEREST_THRESHOLD,) -> Dict[str, Any]:
     if not debts:
         return {
             "total_debt_balance": 0.0,
