@@ -1,7 +1,6 @@
 import datetime
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
-from backend.app.classes.debt_item import DebtItem
 from backend.app.classes.roth_ira import RothIRA
 from backend.app.financial_engine.debt_analysis import *
 from backend.app.financial_engine.emergency_fund import *
