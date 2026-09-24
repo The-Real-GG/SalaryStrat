@@ -2,23 +2,17 @@ from sqlalchemy import Column, Integer, String, DateTime, Double
 
 from backend.app.configuration.database import Base
 class FinancialPortfolio(Base):
-    __tablename__ = "users"
+    __tablename__ = "portfolio"
     id = Column(Integer, primary_key=True)
     monthly_salary = Column(Double)
     monthly_rent = Column(Double)
     monthly_utility_expense = Column(Double)
-    
-    name = Column(String(255))
-    email = Column(String(255))
-    password = Column(String(255))
-    salary = Column(Integer)
-    age = Column(Integer)
-    gender = Column(String(255))
-    phone = Column(String(255))
-    address = Column(String(255))
-    city = Column(String(255))
-    state = Column(String(255))
-    zip_code = Column(String(255))
-    created_at = Column(DateTime)
+    net_monthly_income = Column(Double)
+    current_liquid_savings = Column(Double)
+    monthly_expenses = Column(Double)
+    essential_monthly_expenses = Column(Double)
+    job_stability = Column(String)
+    taxable_investments = Column(Double)
+    monthly_emergency_savings_allocation = Column(Double)
 
     #Work on this over the weekend

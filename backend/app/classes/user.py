@@ -4,13 +4,12 @@ import requests
 
 
 class User:
-    def __init__(self, user_id, email, password, age, gender, salary, name, phone, address, city, state, zip_code, financial_portfolio):
+    def __init__(self, user_id, email, password, age, gender, name, phone, address, city, state, zip_code, financial_portfolio):
         self.email = email
         self.user_id = user_id
         self.password = password
         self.age = age
         self.gender = gender
-        self.salary = salary
         self.name = name
         self.phone = phone
         self.address = address
@@ -26,7 +25,6 @@ class User:
             "name": self.name,
             "email": self.email,
             "password": self.password,
-            "salary": self.salary,
             "age": self.age,
             "gender": self.gender,
 
@@ -59,8 +57,7 @@ class User:
     def set_phone(self, new_phone):
         self.phone = new_phone
 
-    def set_salary(self, new_salary):
-        self.salary = new_salary
+
 
     def set_age(self, new_age):
         self.age = new_age
@@ -77,8 +74,7 @@ class User:
     def set_zip_code(self, new_zip_code):
         self.zip_code = new_zip_code
 
-    def get_salary(self):
-        return self.salary
+
 
     def get_age(self):
         return self.age

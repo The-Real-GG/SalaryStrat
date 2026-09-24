@@ -5,7 +5,6 @@ class UserRegister(BaseModel):
     name: str
     email: str
     password: str
-    salary: int
     age: int
     gender: str
     phone: str

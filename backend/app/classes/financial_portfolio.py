@@ -7,14 +7,13 @@ from backend.app.financial_engine.emergency_fund import *
 
 
 @dataclass
-class Financial_Portfolio:
-    owner_name: str
+class FinancialPortfolio:
+    owner_id: int
     net_monthly_income: float
     current_liquid_savings: float
     monthly_expenses: float
     essential_monthly_expenses: Optional[float] = None
     job_stability: str = "STABLE"
-
     roth_ira: Optional[Any] = None
     taxable_investments: float = 0.0
     debts: List[Any] = field(default_factory=list)
@@ -61,7 +60,7 @@ class Financial_Portfolio:
         debt_analysis = self.evaluate_debts()
 
         return {
-            "owner": self.owner_name,
+            "owner": self.owner_id,
             "net_worth": round(self.net_worth, 2),
             "total_assets": round(self.total_assets, 2),
             "total_liabilities": round(self.total_liabilities, 2),
@@ -99,8 +98,8 @@ if __name__ == "__main__":
         DebtItem(name="Auto Loan", balance=9500.0, apr=0.048, minimum_payment=230.0),
     ]
 
-    portfolio = Financial_Portfolio(
-        owner_name="Alex",
+    portfolio = FinancialPortfolio(
+        owner_id=1,
         net_monthly_income=5200.0,
         current_liquid_savings=12000.0,
         monthly_expenses=3400.0,
@@ -112,7 +111,6 @@ if __name__ == "__main__":
         monthly_emergency_savings_allocation=300.0,
     )
 
-    # Output Master Health Report
     report = portfolio.generate_financial_health_report()
     print("--- Master Portfolio Health Report ---")
     for section, content in report.items():
