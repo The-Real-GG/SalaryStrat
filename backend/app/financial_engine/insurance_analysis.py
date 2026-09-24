@@ -163,22 +163,3 @@ def calculate_insurance_metrics(
         "health_insurance": health_res,
     }
 
-
-if __name__ == "__main__":
-    import json
-
-    result = calculate_insurance_metrics(
-        gross_annual_income=100000.0,
-        num_dependents=2,
-        consumer_debt=15000.0,
-        mortgage_balance=250000.0,
-        education_fund_goal=50000.0,
-        income_replacement_years=10,
-        existing_life_coverage=250000.0,
-        existing_monthly_disability_benefit=3000.0,
-        health_max_out_of_pocket=8000.0,
-        liquid_health_reserves=3000.0,
-    )
-
-    print("--- Insurance Analysis Test Run ---")
-    print(json.dumps(result, indent=2))

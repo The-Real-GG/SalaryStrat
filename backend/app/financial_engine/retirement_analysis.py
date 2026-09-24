@@ -191,33 +191,3 @@ def analyze_retirement(
         "age_benchmark_evaluation": benchmark_status,
     }
 
-
-if __name__ == "__main__":
-    sample_accounts = [
-        RetirementAccount(
-            name="Company 401(k)",
-            current_balance=45000.0,
-            monthly_contribution=500.0,
-            account_type="401K",
-            employer_match_rate=0.50,
-            employer_match_cap=0.06,
-        ),
-        RetirementAccount(
-            name="Roth IRA",
-            current_balance=15000.0,
-            monthly_contribution=250.0,
-            account_type="ROTH_IRA",
-        ),
-    ]
-
-    result = analyze_retirement(
-        current_age=32,
-        annual_gross_income=85000.0,
-        accounts=sample_accounts,
-        target_retirement_age=65,
-        desired_annual_retirement_expenses=60000.0,
-    )
-
-    print("--- Retirement Engine Analysis ---")
-    for key, value in result.items():
-        print(f"{key}: {value}")
