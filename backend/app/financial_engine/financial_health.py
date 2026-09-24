@@ -73,7 +73,7 @@ def calculate_domain_sub_scores(
         sub_scores["debt"] = 100.0
 
     if retirement_data:
-        projected = retirement_data.get("projected_nest_egg", 0.0)
+        projected = retirement_data.get("total_projected_nest_egg", 0.0)
         required = retirement_data.get("target_nest_egg", 1.0)
         sub_scores["retirement"] = min(100.0, round((projected / required) * 100.0, 1)) if required > 0 else 0.0
     else:
