@@ -9,7 +9,6 @@ class UserService:
             name=user_data.name,
             email=user_data.email,
             password=user_data.password,
-            salary = user_data.salary,
             age = user_data.age,
             gender = user_data.gender,
             phone = user_data.phone,
