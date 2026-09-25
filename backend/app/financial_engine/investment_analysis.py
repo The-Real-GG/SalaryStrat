@@ -110,6 +110,7 @@ def analyze_investments(
             "target_allocation": calculate_target_allocation(age, risk_tolerance),
             "expected_annual_return": 0.0,
             "allocation_drift": {},
+            "target_alignment_pct": 0.0,
             "concentration_analysis": calculate_hhi_concentration([], 0.0),
             "status": "No Investment Data",
         }
@@ -129,6 +130,9 @@ def analyze_investments(
         cat: round(actual_weights[cat] - targets.get(cat, 0.0), 4)
         for cat in actual_weights
     }
+
+    total_absolute_drift = sum(abs(v) for v in allocation_drift.values())
+    target_alignment_pct = max(0.0, 1.0 - (total_absolute_drift / 2.0))
 
     expected_return = sum(
         actual_weights[cat] * ASSET_CLASS_RETURNS.get(cat, 0.04)
@@ -150,6 +154,7 @@ def analyze_investments(
         "actual_allocation": actual_weights,
         "target_allocation": targets,
         "allocation_drift": allocation_drift,
+        "target_alignment_pct": round(target_alignment_pct, 4),
         "expected_annual_return": round(expected_return, 4),
         "concentration_analysis": concentration,
         "status": status,

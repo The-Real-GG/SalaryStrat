@@ -15,8 +15,11 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 
 try:
-    from app.financial_engine.savings_analysis import calculate_savings_metrics
+    from app.financial_engine.savings_analysis import calculate_savings_metrics, PreTaxContribution
     from app.financial_engine.emergency_fund import calculate_emergency_fund_metrics
+    from app.financial_engine.retirement_analysis import analyze_retirement, RetirementAccount
+    from app.financial_engine.insurance_analysis import calculate_insurance_metrics
+    from app.financial_engine.investment_analysis import analyze_investments, InvestmentHolding
 except ImportError:
     pass
 
@@ -36,6 +39,35 @@ class HealthScoreBreakdown:
     grade: str
     primary_bottleneck: str
     sub_scores: Dict[str, float]
+
+
+
+def _parse_pre_tax_contributions(raw_items: Optional[List[Any]]) -> List[PreTaxContribution]:
+    if not raw_items:
+        return []
+    return [
+        item if isinstance(item, PreTaxContribution) else PreTaxContribution(**item)
+        for item in raw_items
+    ]
+
+
+def _parse_retirement_accounts(raw_items: Optional[List[Any]]) -> List[RetirementAccount]:
+    if not raw_items:
+        return []
+    return [
+        item if isinstance(item, RetirementAccount) else RetirementAccount(**item)
+        for item in raw_items
+    ]
+
+
+def _parse_investment_holdings(raw_items: Optional[List[Any]]) -> List[InvestmentHolding]:
+    if not raw_items:
+        return []
+    return [
+        item if isinstance(item, InvestmentHolding) else InvestmentHolding(**item)
+        for item in raw_items
+    ]
+
 
 
 def calculate_domain_sub_scores(
@@ -129,16 +161,18 @@ def identify_primary_bottleneck(sub_scores: Dict[str, float]) -> str:
     return category_names.get(lowest_category, lowest_category.title())
 
 
+
 def calculate_financial_health(
         profile_data: Dict[str, Any],
         custom_weights: Optional[Dict[str, float]] = None
 ) -> Dict[str, Any]:
     weights = custom_weights if custom_weights else DEFAULT_CATEGORY_WEIGHTS
 
+    pre_tax_dataclasses = _parse_pre_tax_contributions(profile_data.get("pre_tax_contributions"))
     savings_results = calculate_savings_metrics(
         net_monthly_income=profile_data.get("net_monthly_income", 0.0),
         monthly_expenses=profile_data.get("monthly_expenses", 0.0),
-        pre_tax_contributions=profile_data.get("pre_tax_contributions", []),
+        pre_tax_contributions=pre_tax_dataclasses,
         custom_target_savings_rate=profile_data.get("custom_target_savings_rate"),
         target_monthly_savings_goal=profile_data.get("target_monthly_savings_goal"),
     )
@@ -148,14 +182,48 @@ def calculate_financial_health(
         monthly_expenses=profile_data.get("monthly_expenses", 0.0),
         essential_monthly_expenses=profile_data.get("essential_monthly_expenses"),
         target_months=profile_data.get("target_emergency_months", 6.0),
-        monthly_allocated_savings=savings_results["post_tax_surplus"],
+        monthly_allocated_savings=savings_results.get("post_tax_surplus", 0.0),
         job_stability=profile_data.get("job_stability", "STABLE"),
     )
 
     debt_results = profile_data.get("debt_analysis_results")
-    retirement_results = profile_data.get("retirement_analysis_results")
-    insurance_results = profile_data.get("insurance_analysis_results")
-    investment_results = profile_data.get("investment_analysis_results")
+
+    retirement_accounts = _parse_retirement_accounts(profile_data.get("retirement_accounts"))
+    if retirement_accounts and "current_age" in profile_data:
+        retirement_results = analyze_retirement(
+            current_age=profile_data["current_age"],
+            annual_gross_income=profile_data.get("annual_gross_income", 0.0),
+            accounts=retirement_accounts,
+            target_retirement_age=profile_data.get("target_retirement_age", 67),
+            desired_annual_retirement_expenses=profile_data.get("desired_annual_retirement_expenses"),
+        )
+    else:
+        retirement_results = profile_data.get("retirement_analysis_results")
+
+    if profile_data.get("annual_gross_income", 0.0) > 0:
+        insurance_results = calculate_insurance_metrics(
+            gross_annual_income=profile_data.get("annual_gross_income", 0.0),
+            num_dependents=profile_data.get("num_dependents", 0),
+            consumer_debt=profile_data.get("consumer_debt", 0.0),
+            mortgage_balance=profile_data.get("mortgage_balance", 0.0),
+            education_fund_goal=profile_data.get("education_fund_goal", 0.0),
+            existing_life_coverage=profile_data.get("existing_life_coverage", 0.0),
+            existing_monthly_disability_benefit=profile_data.get("existing_monthly_disability_benefit", 0.0),
+            health_max_out_of_pocket=profile_data.get("health_max_out_of_pocket", 0.0),
+            liquid_health_reserves=profile_data.get("liquid_health_reserves", 0.0),
+        )
+    else:
+        insurance_results = profile_data.get("insurance_analysis_results")
+
+    investment_holdings = _parse_investment_holdings(profile_data.get("investment_holdings"))
+    if investment_holdings and "current_age" in profile_data:
+        investment_results = analyze_investments(
+            holdings=investment_holdings,
+            age=profile_data["current_age"],
+            risk_tolerance=profile_data.get("risk_tolerance", "MODERATE"),
+        )
+    else:
+        investment_results = profile_data.get("investment_analysis_results")
 
     sub_scores = calculate_domain_sub_scores(
         savings_data=savings_results,
@@ -186,4 +254,3 @@ def calculate_financial_health(
             "investment": investment_results,
         },
     }
-

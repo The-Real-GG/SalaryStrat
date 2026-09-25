@@ -120,6 +120,7 @@ def calculate_insurance_metrics(
 ) -> Dict[str, Any]:
     if gross_annual_income <= 0:
         return {
+            "coverage_adequacy_pct": 0.0,
             "life_insurance": {
                 "target_coverage": 0.0,
                 "shortfall": 0.0,
@@ -157,7 +158,14 @@ def calculate_insurance_metrics(
         liquid_health_reserves=liquid_health_reserves,
     )
 
+    life_ratio = 1.0 if life_res["target_coverage"] <= 0 else min(1.0, life_res["existing_coverage"] / life_res["target_coverage"])
+    disability_ratio = 1.0 if disability_res["target_monthly_benefit"] <= 0 else min(1.0, disability_res["existing_monthly_benefit"] / disability_res["target_monthly_benefit"])
+    health_ratio = 1.0 if health_res["max_out_of_pocket_limit"] <= 0 else min(1.0, health_res["liquid_health_reserves"] / health_res["max_out_of_pocket_limit"])
+
+    coverage_adequacy_pct = round((life_ratio + disability_ratio + health_ratio) / 3.0, 4)
+
     return {
+        "coverage_adequacy_pct": coverage_adequacy_pct,
         "life_insurance": life_res,
         "disability_insurance": disability_res,
         "health_insurance": health_res,
