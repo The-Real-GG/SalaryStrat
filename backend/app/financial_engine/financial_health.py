@@ -73,7 +73,7 @@ def calculate_domain_sub_scores(
         sub_scores["debt"] = 100.0
 
     if retirement_data:
-        projected = retirement_data.get("projected_nest_egg", 0.0)
+        projected = retirement_data.get("total_projected_nest_egg", 0.0)
         required = retirement_data.get("target_nest_egg", 1.0)
         sub_scores["retirement"] = min(100.0, round((projected / required) * 100.0, 1)) if required > 0 else 0.0
     else:
@@ -187,29 +187,3 @@ def calculate_financial_health(
         },
     }
 
-
-if __name__ == "__main__":
-    sample_user_profile = {
-        "net_monthly_income": 5000.0,
-        "monthly_expenses": 3500.0,
-        "current_liquid_savings": 7000.0,
-        "job_stability": "STABLE",
-        "debt_analysis_results": {
-            "dti_ratio": 0.10,
-            "has_high_interest_debt": False,
-        },
-        "retirement_analysis_results": {
-            "projected_nest_egg": 400000.0,
-            "target_nest_egg": 1000000.0,
-        },
-    }
-
-    report = calculate_financial_health(sample_user_profile)
-
-    print("--- Master Financial Health Report ---")
-    print(f"Composite Score: {report['health_summary']['composite_score']} / 100")
-    print(f"Grade: {report['health_summary']['grade']}")
-    print(f"Primary Bottleneck: {report['health_summary']['primary_bottleneck']}")
-    print("\nDomain Sub-Scores:")
-    for domain, score in report["health_summary"]["sub_scores"].items():
-        print(f"  - {domain.title()}: {score}")

@@ -120,20 +120,3 @@ def calculate_savings_metrics(net_monthly_income: float,
         "shortfall_to_target": round(shortfall, 2),
         "pre_tax_breakdown": pre_tax_summary,
     }
-
-
-if __name__ == "__main__":
-    sample_pretax = [
-        PreTaxContribution(name="Company 401k", amount=400.0, category="401K"),
-        PreTaxContribution(name="Health Savings Account", amount=100.0, category="HSA"),
-    ]
-
-    results = calculate_savings_metrics(
-        net_monthly_income=4500.0,
-        monthly_expenses=3200.0,
-        target_monthly_savings_goal=1500.0,
-    )
-
-    print("--- Flexible Savings Engine Analysis ---")
-    for key, val in results.items():
-        print(f"{key}: {val}")

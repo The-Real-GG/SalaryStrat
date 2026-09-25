@@ -133,19 +133,3 @@ def analyze_debts(
         "total_estimated_interest": round(total_estimated_interest, 2),
         "longest_payoff_months": longest_payoff_months,
     }
-
-
-if __name__ == "__main__":
-    sample_debts = [
-        DebtItem(name="Credit Card A", balance=5000.0, apr=0.2199, minimum_payment=150.0),
-        DebtItem(name="Car Loan", balance=12000.0, apr=0.045, minimum_payment=280.0),
-        DebtItem(name="Student Loan", balance=8000.0, apr=0.038, minimum_payment=90.0),
-    ]
-
-    sample_net_income = 4500.0
-
-    results = analyze_debts(sample_debts, net_monthly_income=sample_net_income)
-
-    print("--- Debt Engine Analysis ---")
-    for key, val in results.items():
-        print(f"{key}: {val}")

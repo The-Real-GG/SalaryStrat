@@ -84,17 +84,3 @@ def calculate_emergency_fund_metrics(current_liquid_savings: float,
         "months_to_reach_target": months_to_target,
         "cash_drag_amount": round(cash_drag_amount, 2),
     }
-
-
-if __name__ == "__main__":
-    res = calculate_emergency_fund_metrics(
-        current_liquid_savings=7000.0,
-        monthly_expenses=3500.0,
-        essential_monthly_expenses=2800.0,
-        monthly_allocated_savings=500.0,
-        job_stability="STABLE",
-    )
-
-    print("--- Emergency Fund Engine Analysis ---")
-    for k, v in res.items():
-        print(f"{k}: {v}")

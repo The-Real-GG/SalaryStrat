@@ -155,21 +155,3 @@ def analyze_investments(
         "status": status,
     }
 
-
-if __name__ == "__main__":
-    sample_holdings = [
-        InvestmentHolding("Vanguard S&P 500 ETF", 50000.0, "EQUITIES", ticker="VOO"),
-        InvestmentHolding("Company Stock (RSUs)", 20000.0, "EQUITIES", ticker="ACME", is_employer_stock=True),
-        InvestmentHolding("Total Bond Market ETF", 15000.0, "FIXED_INCOME", ticker="BND"),
-        InvestmentHolding("Uninvested Cash", 15000.0, "CASH"),
-    ]
-
-    results = analyze_investments(
-        holdings=sample_holdings,
-        age=30,
-        risk_tolerance="AGGRESSIVE",
-    )
-
-    print("--- Investment Engine Analysis ---")
-    for key, val in results.items():
-        print(f"{key}: {val}")
