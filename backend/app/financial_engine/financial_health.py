@@ -20,6 +20,7 @@ try:
     from app.financial_engine.retirement_analysis import analyze_retirement, RetirementAccount
     from app.financial_engine.insurance_analysis import calculate_insurance_metrics
     from app.financial_engine.investment_analysis import analyze_investments, InvestmentHolding
+    from app.financial_engine.debt_analysis import analyze_debt
 except ImportError:
     pass
 
@@ -71,12 +72,12 @@ def _parse_investment_holdings(raw_items: Optional[List[Any]]) -> List[Investmen
 
 
 def calculate_domain_sub_scores(
-        savings_data: Dict[str, Any],
-        emergency_data: Dict[str, Any],
-        debt_data: Optional[Dict[str, Any]] = None,
-        retirement_data: Optional[Dict[str, Any]] = None,
-        insurance_data: Optional[Dict[str, Any]] = None,
-        investment_data: Optional[Dict[str, Any]] = None,
+    savings_data: Dict[str, Any],
+    emergency_data: Dict[str, Any],
+    debt_data: Optional[Dict[str, Any]] = None,
+    retirement_data: Optional[Dict[str, Any]] = None,
+    insurance_data: Optional[Dict[str, Any]] = None,
+    investment_data: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, float]:
     sub_scores = {}
 
@@ -112,13 +113,24 @@ def calculate_domain_sub_scores(
         sub_scores["retirement"] = 50.0
 
     if insurance_data:
-        coverage_pct = insurance_data.get("coverage_adequacy_pct", 0.0)
+        if "coverage_adequacy_pct" in insurance_data:
+            coverage_pct = insurance_data.get("coverage_adequacy_pct", 0.0)
+        else:
+            life_ok = 1.0 if insurance_data.get("life_insurance", {}).get("shortfall", 0.0) == 0 else 0.5
+            disability_ok = 1.0 if insurance_data.get("disability_insurance", {}).get("shortfall", 0.0) == 0 else 0.5
+            health_ok = 1.0 if insurance_data.get("health_insurance", {}).get("shortfall", 0.0) == 0 else 0.5
+            coverage_pct = (life_ok + disability_ok + health_ok) / 3.0
         sub_scores["insurance"] = min(100.0, round(coverage_pct * 100.0, 1))
     else:
         sub_scores["insurance"] = 50.0
 
     if investment_data:
-        alignment = investment_data.get("target_alignment_pct", 1.0)
+        if "target_alignment_pct" in investment_data:
+            alignment = investment_data.get("target_alignment_pct", 1.0)
+        else:
+            drifts = investment_data.get("allocation_drift", {}).values()
+            total_drift = sum(abs(d) for d in drifts) if drifts else 0.0
+            alignment = max(0.0, 1.0 - (total_drift / 2.0))
         sub_scores["investment"] = round(alignment * 100.0, 1)
     else:
         sub_scores["investment"] = 50.0
