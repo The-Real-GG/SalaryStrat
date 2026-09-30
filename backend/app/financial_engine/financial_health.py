@@ -1,17 +1,4 @@
-"""
-my notes:
-
-- DEFAULT_CATEGORY_WEIGHTS constant: weight distribution for computing composite health score (Emergency, Debt, Savings, Retirement, Insurance, Investment)
-- HealthScoreBreakdown dataclass: schema holding individual 0-100 domain sub-scores and aggregate metrics
-- calculate_domain_sub_scores function: converts raw sub-engine metrics into 0-100 normalized scores using baseline benchmarks
-- calculate_composite_score function: applies weighted average formula to domain sub-scores to produce overall score
-- identify_primary_bottleneck function: scans sub-scores to pinpoint the single weakest financial area requiring focus
-- get_health_grade function: maps 0-100 composite score to readable health tiers (Excellent, Good, Fair, At Risk)
-- calculate_financial_health function: master orchestrator executing sub-engine analyses and compiling the master output payload
-- if __name__ == "__main__": local test case verifying multi-domain aggregation, scoring, and bottleneck identification
-"""
-
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, Any, Optional, List
 
 try:
@@ -42,33 +29,57 @@ class HealthScoreBreakdown:
     sub_scores: Dict[str, float]
 
 
-
 def _parse_pre_tax_contributions(raw_items: Optional[List[Any]]) -> List[PreTaxContribution]:
     if not raw_items:
         return []
-    return [
-        item if isinstance(item, PreTaxContribution) else PreTaxContribution(**item)
-        for item in raw_items
-    ]
+    parsed = []
+    for item in raw_items:
+        if isinstance(item, PreTaxContribution):
+            parsed.append(item)
+        elif isinstance(item, dict):
+            d = item.copy()
+            if "monthly_amount" in d and "amount" not in d:
+                d["amount"] = d.pop("monthly_amount")
+            if "title" in d and "name" not in d:
+                d["name"] = d.pop("title")
+            parsed.append(PreTaxContribution(**d))
+    return parsed
 
 
 def _parse_retirement_accounts(raw_items: Optional[List[Any]]) -> List[RetirementAccount]:
     if not raw_items:
         return []
-    return [
-        item if isinstance(item, RetirementAccount) else RetirementAccount(**item)
-        for item in raw_items
-    ]
+    parsed = []
+    for item in raw_items:
+        if isinstance(item, RetirementAccount):
+            parsed.append(item)
+        elif isinstance(item, dict):
+            d = item.copy()
+            if "account_name" in d and "name" not in d:
+                d["name"] = d.pop("account_name")
+            if "employer_match_pct" in d and "employer_match_rate" not in d:
+                d["employer_match_rate"] = d.pop("employer_match_pct")
+            if "employer_match_cap_pct" in d and "employer_match_cap" not in d:
+                d["employer_match_cap"] = d.pop("employer_match_cap_pct")
+            if "balance" in d and "current_balance" not in d:
+                d["current_balance"] = d.pop("balance")
+            parsed.append(RetirementAccount(**d))
+    return parsed
 
 
 def _parse_investment_holdings(raw_items: Optional[List[Any]]) -> List[InvestmentHolding]:
     if not raw_items:
         return []
-    return [
-        item if isinstance(item, InvestmentHolding) else InvestmentHolding(**item)
-        for item in raw_items
-    ]
-
+    parsed = []
+    for item in raw_items:
+        if isinstance(item, InvestmentHolding):
+            parsed.append(item)
+        elif isinstance(item, dict):
+            d = item.copy()
+            if "holding_name" in d and "name" not in d:
+                d["name"] = d.pop("holding_name")
+            parsed.append(InvestmentHolding(**d))
+    return parsed
 
 
 def calculate_domain_sub_scores(
@@ -139,8 +150,8 @@ def calculate_domain_sub_scores(
 
 
 def calculate_composite_score(
-        sub_scores: Dict[str, float],
-        weights: Dict[str, float] = DEFAULT_CATEGORY_WEIGHTS
+    sub_scores: Dict[str, float],
+    weights: Dict[str, float] = DEFAULT_CATEGORY_WEIGHTS
 ) -> float:
     total_score = sum(sub_scores[category] * weights.get(category, 0.0) for category in sub_scores)
     return round(total_score, 1)
@@ -173,25 +184,15 @@ def identify_primary_bottleneck(sub_scores: Dict[str, float]) -> str:
     return category_names.get(lowest_category, lowest_category.title())
 
 
-
 def calculate_financial_health(
     profile_data: Dict[str, Any],
     custom_weights: Optional[Dict[str, float]] = None
 ) -> Dict[str, Any]:
     weights = custom_weights if custom_weights else DEFAULT_CATEGORY_WEIGHTS
 
-    pre_tax_contributions = [
-        PreTaxContribution(**item) if isinstance(item, dict) else item
-        for item in profile_data.get("pre_tax_contributions", [])
-    ]
-    retirement_accounts = [
-        RetirementAccount(**item) if isinstance(item, dict) else item
-        for item in profile_data.get("retirement_accounts", [])
-    ]
-    investment_holdings = [
-        InvestmentHolding(**item) if isinstance(item, dict) else item
-        for item in profile_data.get("investment_holdings", [])
-    ]
+    pre_tax_contributions = _parse_pre_tax_contributions(profile_data.get("pre_tax_contributions", []))
+    retirement_accounts = _parse_retirement_accounts(profile_data.get("retirement_accounts", []))
+    investment_holdings = _parse_investment_holdings(profile_data.get("investment_holdings", []))
 
     savings_results = calculate_savings_metrics(
         net_monthly_income=profile_data.get("net_monthly_income", 0.0),
