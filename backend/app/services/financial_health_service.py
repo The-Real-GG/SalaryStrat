@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from app.financial_engine.financial_health import calculate_financial_health
-from app.models import User, Debt, RetirementAccountModel, InvestmentHoldingModel  # Shrikar's DB models
+# from app.models import user, Debt, RetirementAccountModel, InvestmentHoldingModel  # Shrikar's DB models (he is/was supposed to make these)
 
 
 def evaluate_user_financial_health_from_db(db: Session, user_id: int) -> dict:
