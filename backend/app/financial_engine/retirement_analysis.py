@@ -29,7 +29,7 @@ class RetirementAccount:
     name: str
     current_balance: float
     monthly_contribution: float
-    account_type: str = "401K"  # '401K', 'ROTH_IRA', 'TRADITIONAL_IRA', 'TAXABLE'
+    account_type: str  # '401K', 'ROTH_IRA', 'TRADITIONAL_IRA', 'TAXABLE'
     employer_match_rate: float = 0.0  # e.g., 0.50 for a 50% match
     employer_match_cap: float = 0.0  # e.g., 0.06 for a match up to 6% of salary
 
