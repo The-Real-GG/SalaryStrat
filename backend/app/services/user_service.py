@@ -26,6 +26,3 @@ class UserService:
             db.rollback()
             raise e
         return user
-    
-    
-    

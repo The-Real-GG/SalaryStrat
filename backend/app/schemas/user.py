@@ -18,5 +18,3 @@ class UserRegister(BaseModel):
     city: str
     state: str
     zip_code: str
-
-
