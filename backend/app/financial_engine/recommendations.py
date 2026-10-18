@@ -13,10 +13,6 @@ class ActionItem:
 
 
 def generate_recommendations(health_report: Dict[str, Any]) -> Dict[str, Any]:
-    """Ingests the full report from financial_health.py and applies waterfall
-
-    logic to produce ranked, actionable financial steps.
-    """
     summary = health_report.get("health_summary", {})
     domains = health_report.get("domain_analyses", {})
 
