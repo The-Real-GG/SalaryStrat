@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.app.configuration.dependencies import get_db
-from backend.app.schemas.user import UserRegister, UserLogin
+from backend.app.schemas.user import UserRegister, UserLogin, UserUpdate
 from backend.app.services.user_service import UserService
 from backend.app.models.user import User
 
@@ -65,4 +65,43 @@ def login_user(
             "zip_code": user.zip_code,
             "salary": user.salary,
         }
+    }
+
+@router.put("/{user_id}")
+def update_user(
+    user_id: int,
+    user_data: UserUpdate,
+    db: Session = Depends(get_db)
+):
+    # Find the user in the database
+    user = db.query(User).filter(
+        User.user_id == user_id
+    ).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    # Update the editable fields
+    update_data = user_data.model_dump()
+
+    for field, value in update_data.items():
+        setattr(user, field, value)
+
+    # Save changes to MySQL
+    try:
+        db.commit()
+        db.refresh(user)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update user"
+        )
+
+    return {
+        "message": "User updated successfully",
+        "user_id": user.user_id
     }
