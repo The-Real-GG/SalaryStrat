@@ -8,7 +8,6 @@ class User(Base):
     name = Column(String(255))
     email = Column(String(255))
     password = Column(String(255))
-    salary = Column(Integer)
     age = Column(Integer)
     gender = Column(String(255))
     phone = Column(String(255))

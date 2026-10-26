@@ -1,17 +1,20 @@
 import streamlit as st
 import datetime
+
+from pyarrow import null
+
+from backend.app.classes.user import User
 from backend.app.utils.api_client import register_user_api, login_user_api, update_user_api
 
 # Import local data classes if needed for client-side calculations/validation
 from backend.app.classes.financial_portfolio import FinancialPortfolio, PersonalInformation, IncomeInformation, ExpenseInformation, CashAccount, DebtItem
 from backend.app.classes.roth_ira import RothIRA
 
-st.set_page_config(page_title="Financial Advisor Portal", page_icon="💰", layout="wide")
-
+st.set_page_config(page_title="Financial Advisor Portal", page_icon="C:\\Users\\k1710821\\OneDrive - Katy Independent School District\\My Pictures\\Screenshots\\Screenshot 2026-10-19 093558.png", layout="wide")
+loggedIn = False
 # Initialize session state for logged-in user tracking
 if "logged_in_user" not in st.session_state:
     st.session_state["logged_in_user"] = None
-
 st.sidebar.title("Navigation")
 app_mode = st.sidebar.selectbox("Choose a Section", ["Home / Login", "Register User", "Portfolio Overview", "Roth IRA Calculator"])
 
@@ -39,12 +42,17 @@ if app_mode == "Home / Login":
     else:
         user = st.session_state["logged_in_user"]
         st.success(f"Welcome back, {user.get('name')}!")
+        loggedIn = True
         st.write("### Profile Information")
         st.json(user)
+        loggedIn = True
         
         if st.button("Logout"):
             st.session_state["logged_in_user"] = None
             st.rerun()
+            loggedIn = False
+
+
 
 #Registering a new user
 elif app_mode == "Register User":
@@ -64,8 +72,7 @@ elif app_mode == "Register User":
             city = st.text_input("City")
             state = st.text_input("State")
             zip_code = st.text_input("Zip Code")
-            salary = st.number_input("Monthly Salary / Income", min_value=0.0, value=5000.0)
-            
+
         submitted = st.form_submit_button("Register")
         
         if submitted:
@@ -80,7 +87,6 @@ elif app_mode == "Register User":
                 "city": city,
                 "state": state,
                 "zip_code": zip_code,
-                "salary": salary
             }
             res = register_user_api(payload)
             if isinstance(res, dict) and "error" in res:
@@ -94,10 +100,12 @@ elif app_mode == "Register User":
 elif app_mode == "Portfolio Overview":
     st.title("Financial Portfolio Dashboard")
     st.write("Configure your parameters below to evaluate metrics using your backend models.")
+    # if st.session_state["logged_in_user"] is not None:
+
 
     col1, col2 = st.columns(2)
     with col1:
-        age_input = st.number_input("Age", value=30)
+        age_input = st.number_input("Age", value=4)
         employment = st.selectbox("Employment Status", ["employed", "self-employed", "unemployed"])
         risk = st.selectbox("Risk Tolerance", ["conservative", "moderate", "aggressive"])
         gross_inc = st.number_input("Gross Monthly Income", value=7000.0)
@@ -107,7 +115,7 @@ elif app_mode == "Portfolio Overview":
         food_exp = st.number_input("Food Expense", value=600.0)
         transport_exp = st.number_input("Transportation Expense", value=500.0)
         utilities_exp = st.number_input("Utilities Expense", value=250.0)
-
+        salary = st.number_input("Salary", value=10000.0)
     if st.button("Calculate Portfolio Metrics"):
         # Construct portfolio using data class structures from backend
         try:

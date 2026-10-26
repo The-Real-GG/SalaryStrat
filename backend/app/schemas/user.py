@@ -18,7 +18,6 @@ class UserRegister(BaseModel):
     city: Optional[str] = None
     state: Optional[str] = None
     zip_code: Optional[str] = None
-    salary: Optional[float] = 0.0
 
 class UserUpdate(BaseModel):
     name: str

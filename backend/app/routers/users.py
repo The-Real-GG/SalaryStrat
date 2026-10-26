@@ -63,7 +63,6 @@ def login_user(
             "city": user.city,
             "state": user.state,
             "zip_code": user.zip_code,
-            "salary": user.salary,
         }
     }
 

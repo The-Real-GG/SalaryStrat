@@ -4,15 +4,15 @@ from backend.app.configuration.database import Base
 class FinancialPortfolio(Base):
     __tablename__ = "portfolio"
     id = Column(Integer, primary_key=True)
-    monthly_salary = Column(Double)
-    monthly_rent = Column(Double)
-    monthly_utility_expense = Column(Double)
+    employment_status = Column(String)
+    risk_tolerance = Column(String)
+    gross_monthly_income = Column(Double)
     net_monthly_income = Column(Double)
-    current_liquid_savings = Column(Double)
-    monthly_expenses = Column(Double)
-    essential_monthly_expenses = Column(Double)
-    job_stability = Column(String)
-    taxable_investments = Column(Double)
+    housing_expenses = Column(Double)
+    food_expenses = Column(Double)
+    transportation_expenses = Column(Double)
+    utilities_expense = Column(Double)
+    salary = Column(Double)
     monthly_emergency_savings_allocation = Column(Double)
 
     #Work on this over the weekend
