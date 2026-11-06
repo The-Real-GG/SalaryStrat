@@ -23,3 +23,7 @@ env/
 *.db
 .DS_Store
 Thumbs.db
+
+# ADD these lines to the bottom of your existing .gitignore
+.streamlit/secrets.toml
+salarystrat_dev.db
