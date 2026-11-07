@@ -1,6 +1,3 @@
-# Local development / testing / optional FastAPI layer. NOT needed on Streamlit Cloud.
+# Local development / testing. NOT needed on Streamlit Cloud.
 -r requirements.txt
 pytest>=8.0
-httpx>=0.27                # FastAPI TestClient
-fastapi>=0.110             # optional API layer (tests/test_api_integration.py, routers/)
-uvicorn>=0.29

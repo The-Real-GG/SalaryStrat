@@ -2,34 +2,66 @@
 Central configuration for SalaryStrat.
 
 Works in all three places the app runs:
-  * Locally            -> reads a `.env` file (or real environment variables)
+  * Locally            -> reads `.env` in the project root (or real environment variables)
   * Streamlit Cloud    -> reads values pasted into the app's "Secrets" settings
   * Tests              -> reads environment variables (e.g. DATABASE_URL=sqlite://)
 
 NEVER hardcode a database URL or password in this file.
-Lookup order for every setting: environment variable -> st.secrets -> default.
+Lookup order for every setting: environment variable (incl. .env) -> Streamlit secrets -> default.
+
+Run `python -m backend.app.scripts.check_db` any time to see exactly where the database
+setting came from and whether the connection works.
 """
 import os
+from pathlib import Path
+from urllib.parse import urlsplit
 
-try:  # python-dotenv is optional; only used for local development
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:  # pragma: no cover
-    pass
+# backend/app/configuration/config.py  ->  project root is three folders up
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+ENV_FILE = PROJECT_ROOT / ".env"
+SECRETS_FILE = PROJECT_ROOT / ".streamlit" / "secrets.toml"
+
+# ---- 1. .env (local development) -------------------------------------------------------
+DOTENV_STATUS = "no .env file found at " + str(ENV_FILE)
+if ENV_FILE.exists():
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(ENV_FILE)
+        DOTENV_STATUS = f"loaded {ENV_FILE}"
+    except ImportError:
+        DOTENV_STATUS = (f"{ENV_FILE} exists but python-dotenv is NOT installed, so it was ignored. "
+                         "Fix: pip install -r requirements-dev.txt")
+
+
+# ---- 2. Streamlit secrets (Streamlit Cloud, or .streamlit/secrets.toml locally) ---------
+def _secret(key: str):
+    try:
+        import streamlit as st  # lazy: the backend also works without Streamlit installed
+        if key in st.secrets:
+            return st.secrets[key]
+    except Exception:
+        pass
+    try:  # fallback: read the local secrets file directly (top-level keys only)
+        import tomllib
+        if SECRETS_FILE.exists():
+            return tomllib.loads(SECRETS_FILE.read_text()).get(key)
+    except Exception:
+        pass
+    return None
+
+
+def get_setting_with_source(key: str, default=None):
+    value = os.environ.get(key)
+    if value not in (None, ""):
+        return value, ".env / environment variable"
+    value = _secret(key)
+    if value not in (None, ""):
+        return value, "Streamlit secrets"
+    return default, "built-in default"
 
 
 def get_setting(key: str, default=None):
-    """Return a setting from env vars first, then Streamlit secrets, then default."""
-    value = os.environ.get(key)
-    if value not in (None, ""):
-        return value
-    try:
-        import streamlit as st  # imported lazily so the backend works without Streamlit
-        if key in st.secrets:
-            return st.secrets[key]
-    except Exception:  # no secrets file / streamlit not installed / not running in Streamlit
-        pass
-    return default
+    return get_setting_with_source(key, default)[0]
 
 
 def _normalize_database_url(url: str) -> str:
@@ -38,6 +70,7 @@ def _normalize_database_url(url: str) -> str:
     with `postgres://` or `postgresql://`. SQLAlchemy needs the driver named explicitly,
     so rewrite them to use psycopg 3 (`postgresql+psycopg://`).
     """
+    url = url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
@@ -51,8 +84,8 @@ APP_ENV = get_setting("APP_ENV", "development")  # "development" | "production"
 # SQLite is NOT suitable for Streamlit Community Cloud (its disk is wiped on restart);
 # production must set DATABASE_URL to a managed Postgres database.
 _DEFAULT_DEV_URL = "sqlite:///./salarystrat_dev.db"
-DATABASE_URL = _normalize_database_url(get_setting("DATABASE_URL", _DEFAULT_DEV_URL))
-
+_raw_url, DATABASE_SOURCE = get_setting_with_source("DATABASE_URL", _DEFAULT_DEV_URL)
+DATABASE_URL = _normalize_database_url(_raw_url)
 IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
 if APP_ENV == "production" and IS_SQLITE:
@@ -60,3 +93,30 @@ if APP_ENV == "production" and IS_SQLITE:
         "APP_ENV is 'production' but DATABASE_URL is missing or points at SQLite. "
         "Set DATABASE_URL to your managed Postgres connection string."
     )
+
+
+def describe_database() -> str:
+    """Human-readable summary that never includes the password."""
+    if IS_SQLITE:
+        return f"SQLite file ({DATABASE_URL}) [source: {DATABASE_SOURCE}]"
+    parts = urlsplit(DATABASE_URL)
+    return (f"{parts.scheme} user={parts.username} host={parts.hostname} port={parts.port} "
+            f"db={parts.path.lstrip('/')} [source: {DATABASE_SOURCE}]")
+
+
+def require_real_database() -> None:
+    """
+    Call at the top of scripts that WRITE to the database (migrations, seeding).
+    Stops with a clear explanation instead of silently using the local SQLite fallback.
+    Set ALLOW_SQLITE=1 if you really do want SQLite.
+    """
+    if IS_SQLITE and os.environ.get("ALLOW_SQLITE") != "1":
+        raise SystemExit(
+            "\nSTOPPED: no DATABASE_URL was found, so the app would use a throwaway local SQLite file "
+            "instead of Supabase.\n"
+            f"  - .env status: {DOTENV_STATUS}\n"
+            f"  - Streamlit secrets file: {SECRETS_FILE} ({'exists' if SECRETS_FILE.exists() else 'missing'})\n"
+            "  - The variable must be named exactly DATABASE_URL.\n"
+            "Run `python -m backend.app.scripts.check_db` for details.\n"
+        )
+    print(f"Using database: {describe_database()}")

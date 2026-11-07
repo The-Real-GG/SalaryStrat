@@ -5,13 +5,14 @@ Streamlit re-runs the whole script on every click, but imported modules (like th
 are loaded only once per server process, so the module-level `engine` below is created
 once and shared by every user session. No @st.cache_resource is needed.
 
-Two ways to get a session:
-  * Streamlit / services / scripts:  `with session_scope() as db: ...`
-  * FastAPI (optional API layer):    `Depends(get_db)` in dependencies.py (unchanged)
+Usage anywhere in the app (Streamlit pages, services, scripts, tests):
+
+    with session_scope() as db:
+        ...
 """
 from contextlib import contextmanager
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import MetaData, create_engine, event, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from backend.app.configuration.config import DATABASE_URL, IS_SQLITE
@@ -19,13 +20,26 @@ from backend.app.configuration.config import DATABASE_URL, IS_SQLITE
 if IS_SQLITE:
     # Streamlit serves each session on its own thread; SQLite must allow that.
     engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _record):
+        # SQLite ignores foreign keys (and ON DELETE CASCADE) unless told otherwise.
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 else:
+    _connect_args = {}
+    # Supabase "transaction pooler" (port 6543) does not support prepared statements,
+    # which psycopg 3 uses by default. Turn them off for that connection mode.
+    if ":6543" in DATABASE_URL:
+        _connect_args["prepare_threshold"] = None
     engine = create_engine(
         DATABASE_URL,
-        pool_pre_ping=True,   # transparently replaces connections a serverless DB (e.g. Neon) has dropped
+        pool_pre_ping=True,   # transparently replaces connections the server has dropped
         pool_recycle=300,     # recycle connections every 5 minutes
         pool_size=5,
         max_overflow=5,
+        connect_args=_connect_args,
     )
 
 SessionLocal = sessionmaker(
@@ -35,7 +49,15 @@ SessionLocal = sessionmaker(
     bind=engine,
 )
 
-Base = declarative_base()
+# Explicit constraint names keep Alembic migrations deterministic on every database.
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+Base = declarative_base(metadata=MetaData(naming_convention=NAMING_CONVENTION))
 
 
 @contextmanager

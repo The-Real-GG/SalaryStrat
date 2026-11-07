@@ -1,0 +1,11 @@
+"""Importing this package registers every table on Base.metadata (Alembic and tests rely on it)."""
+from backend.app.models.user import User
+from backend.app.models.portfolio import (Asset, CashAccount, Debt, Expenses, Goal, Income,
+                                          InsurancePolicy, InvestmentAccount, InvestmentHolding,
+                                          Portfolio, PreTaxContribution)
+from backend.app.models.roth_ira import RothIRAAccount
+from backend.app.models.analysis import AnalysisSnapshot
+
+__all__ = ["User", "Portfolio", "Income", "Expenses", "CashAccount", "Debt", "InvestmentAccount",
+           "InvestmentHolding", "PreTaxContribution", "InsurancePolicy", "Asset", "Goal",
+           "RothIRAAccount", "AnalysisSnapshot"]

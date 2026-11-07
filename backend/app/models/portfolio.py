@@ -1,0 +1,207 @@
+"""
+Portfolio and everything that hangs off it. Field names mirror the dataclasses in
+classes/financial_portfolio.py and the engine's input dataclasses so the Step 3 adapter
+is a straight mapping.
+"""
+from datetime import date, datetime
+
+from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.app.configuration.database import Base
+from backend.app.models.types import Money, Rate
+from backend.app.models.user import utcnow
+
+CASCADE = {"cascade": "all, delete-orphan", "passive_deletes": True}
+
+
+def _fk(target: str):
+    return ForeignKey(target, ondelete="CASCADE")
+
+
+class Portfolio(Base):
+    __tablename__ = "portfolios"
+    __table_args__ = (
+        CheckConstraint("dependents >= 0", name="dependents_nonneg"),
+        CheckConstraint("job_stability IN ('low','medium','high')", name="job_stability_valid"),
+        CheckConstraint("risk_tolerance IN ('conservative','moderate','aggressive')", name="risk_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(_fk("users.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="My Plan")
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    employment_status: Mapped[str] = mapped_column(String(32), nullable=False, default="employed")
+    job_stability: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    risk_tolerance: Mapped[str] = mapped_column(String(16), nullable=False, default="moderate")
+    dependents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    target_retirement_age: Mapped[int] = mapped_column(Integer, nullable=False, default=67)
+    target_emergency_months: Mapped[float] = mapped_column(Rate, nullable=False, default=6)
+    desired_annual_retirement_expenses: Mapped[float | None] = mapped_column(Money)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 onupdate=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="portfolios")
+    income = relationship("Income", uselist=False, back_populates="portfolio", **CASCADE)
+    expenses = relationship("Expenses", uselist=False, back_populates="portfolio", **CASCADE)
+    cash_accounts = relationship("CashAccount", back_populates="portfolio", **CASCADE)
+    debts = relationship("Debt", back_populates="portfolio", **CASCADE)
+    investment_accounts = relationship("InvestmentAccount", back_populates="portfolio", **CASCADE)
+    pre_tax_contributions = relationship("PreTaxContribution", back_populates="portfolio", **CASCADE)
+    insurance_policies = relationship("InsurancePolicy", back_populates="portfolio", **CASCADE)
+    assets = relationship("Asset", back_populates="portfolio", **CASCADE)
+    goals = relationship("Goal", back_populates="portfolio", **CASCADE)
+    analysis_snapshots = relationship("AnalysisSnapshot", back_populates="portfolio",
+                                      order_by="AnalysisSnapshot.created_at.desc()", **CASCADE)
+
+
+class Income(Base):
+    __tablename__ = "income"
+    __table_args__ = (
+        CheckConstraint("gross_monthly_income >= 0 AND net_monthly_income >= 0 "
+                        "AND other_monthly_income >= 0 AND annual_bonus >= 0", name="nonneg"),
+    )
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
+    gross_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    net_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    other_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    annual_bonus: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    portfolio = relationship("Portfolio", back_populates="income")
+
+
+class Expenses(Base):
+    __tablename__ = "expenses"
+    __table_args__ = (
+        CheckConstraint("housing >= 0 AND transportation >= 0 AND food >= 0 AND utilities >= 0 "
+                        "AND insurance >= 0 AND healthcare >= 0 AND education >= 0 "
+                        "AND entertainment >= 0 AND subscriptions >= 0 AND other >= 0", name="nonneg"),
+    )
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
+    housing: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    transportation: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    food: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    utilities: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    insurance: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    healthcare: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    education: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    entertainment: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    subscriptions: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    other: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    essential_monthly: Mapped[float | None] = mapped_column(Money)   # optional override
+    portfolio = relationship("Portfolio", back_populates="expenses")
+
+
+class CashAccount(Base):
+    __tablename__ = "cash_accounts"
+    __table_args__ = (CheckConstraint("balance >= 0 AND interest_rate >= 0 AND monthly_contribution >= 0",
+                                      name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    account_type: Mapped[str] = mapped_column(String(32), nullable=False, default="savings")
+    balance: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    interest_rate: Mapped[float] = mapped_column(Rate, nullable=False, default=0)
+    monthly_contribution: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    purpose: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
+    portfolio = relationship("Portfolio", back_populates="cash_accounts")
+
+
+class Debt(Base):
+    __tablename__ = "debts"
+    __table_args__ = (CheckConstraint("balance >= 0 AND apr >= 0 AND minimum_payment >= 0", name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    debt_type: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
+    balance: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    apr: Mapped[float] = mapped_column(Rate, nullable=False, default=0)          # fraction, 0.2399
+    minimum_payment: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    remaining_term_months: Mapped[int | None] = mapped_column(Integer)
+    is_variable_rate: Mapped[bool] = mapped_column(default=False, nullable=False)
+    portfolio = relationship("Portfolio", back_populates="debts")
+
+
+class InvestmentAccount(Base):
+    __tablename__ = "investment_accounts"
+    __table_args__ = (CheckConstraint("balance >= 0 AND monthly_contribution >= 0 "
+                                      "AND employer_match_rate >= 0 AND employer_match_cap >= 0",
+                                      name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    account_type: Mapped[str] = mapped_column(String(32), nullable=False, default="TAXABLE")
+    balance: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    monthly_contribution: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    employer_match_rate: Mapped[float] = mapped_column(Rate, nullable=False, default=0)  # 0.50 = 50% match
+    employer_match_cap: Mapped[float] = mapped_column(Rate, nullable=False, default=0)    # 0.06 = up to 6% of salary
+    allocation: Mapped[dict | None] = mapped_column(JSON)    # {"us_stocks": 0.6, "bonds": 0.4}
+    portfolio = relationship("Portfolio", back_populates="investment_accounts")
+    holdings = relationship("InvestmentHolding", back_populates="account", **CASCADE)
+
+
+class InvestmentHolding(Base):
+    __tablename__ = "investment_holdings"
+    __table_args__ = (CheckConstraint("value >= 0", name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    investment_account_id: Mapped[int] = mapped_column(_fk("investment_accounts.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    ticker: Mapped[str | None] = mapped_column(String(16))
+    value: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    category: Mapped[str] = mapped_column(String(16), nullable=False, default="EQUITIES")
+    is_employer_stock: Mapped[bool] = mapped_column(default=False, nullable=False)
+    account = relationship("InvestmentAccount", back_populates="holdings")
+
+
+class PreTaxContribution(Base):
+    __tablename__ = "pre_tax_contributions"
+    __table_args__ = (CheckConstraint("monthly_amount >= 0", name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    monthly_amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
+    portfolio = relationship("Portfolio", back_populates="pre_tax_contributions")
+
+
+class InsurancePolicy(Base):
+    __tablename__ = "insurance_policies"
+    __table_args__ = (CheckConstraint("coverage_amount >= 0 AND premium >= 0 AND deductible >= 0",
+                                      name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    insurance_type: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
+    coverage_amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    premium: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    premium_frequency: Mapped[str] = mapped_column(String(16), nullable=False, default="monthly")
+    deductible: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    employer_provided: Mapped[bool] = mapped_column(default=False, nullable=False)
+    portfolio = relationship("Portfolio", back_populates="insurance_policies")
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    __table_args__ = (CheckConstraint("current_value >= 0 AND associated_debt >= 0", name="nonneg"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    asset_type: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
+    current_value: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    associated_debt: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    portfolio = relationship("Portfolio", back_populates="assets")
+
+
+class Goal(Base):
+    __tablename__ = "goals"
+    __table_args__ = (CheckConstraint("target_amount >= 0 AND current_amount >= 0", name="nonneg"),
+                      CheckConstraint("priority BETWEEN 1 AND 5", name="priority_range"))
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    target_amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    current_amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    target_date: Mapped[date | None] = mapped_column(Date)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
+    portfolio = relationship("Portfolio", back_populates="goals")
