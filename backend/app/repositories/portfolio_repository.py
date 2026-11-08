@@ -82,7 +82,8 @@ def load_full_portfolio(db: Session, user_id: int, portfolio_id: int) -> Portfol
                  selectinload(Portfolio.investment_accounts).selectinload(InvestmentAccount.holdings),
                  selectinload(Portfolio.pre_tax_contributions), selectinload(Portfolio.insurance_policies),
                  selectinload(Portfolio.assets), selectinload(Portfolio.goals),
-                 selectinload(Portfolio.user)))
+                 selectinload(Portfolio.user))
+        .execution_options(populate_existing=True))      # always reflect the database, never a stale cache
     if p is None:
         raise NotFoundError("Portfolio not found.")
     return p

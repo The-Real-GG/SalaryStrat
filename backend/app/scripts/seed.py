@@ -17,6 +17,8 @@ DEMO_SUB = "demo-seed-user"
 DEMO_EMAIL = "demo@salarystrat.example"
 
 
+# NOTE on expenses: debt payments (including the mortgage) are entered under Debts and added on top of
+# expenses by the engine adapter, so "housing" here is only property tax / HOA / maintenance.
 def seed_demo(db) -> tuple[int, int]:
     """Build the demo data inside the given session. Returns (user_id, portfolio_id)."""
     old = users.get_user_by_email(db, DEMO_EMAIL)
@@ -28,10 +30,10 @@ def seed_demo(db) -> tuple[int, int]:
     users.update_profile(db, user.id, age=32, state="TX", city="Houston")
     p = pr.create_portfolio(db, user.id, name="Demo Plan", employment_status="employed",
                             job_stability="high", risk_tolerance="moderate", dependents=1,
-                            target_retirement_age=65, target_emergency_months=6)
+                            target_retirement_age=65)      # emergency target left on automatic
     pr.upsert_income(db, user.id, p.id, gross_monthly_income=7500, net_monthly_income=5600,
                      other_monthly_income=200, annual_bonus=5000)
-    pr.upsert_expenses(db, user.id, p.id, housing=1800, transportation=450, food=650, utilities=220,
+    pr.upsert_expenses(db, user.id, p.id, housing=650, transportation=450, food=650, utilities=220,
                        insurance=300, healthcare=150, education=0, entertainment=250,
                        subscriptions=60, other=200)
     pr.add_item(db, user.id, p.id, "cash_account", name="Checking", account_type="checking", balance=3500)
@@ -49,12 +51,15 @@ def seed_demo(db) -> tuple[int, int]:
                        employer_match_rate=0.5, employer_match_cap=0.06,
                        allocation={"us_stocks": 0.7, "international_stocks": 0.2, "bonds": 0.1})
     pr.add_holding(db, user.id, k401.id, name="Total US Market Index", ticker="VTI", value=29400,
-                   category="EQUITIES")
+                   category="EQUITIES", is_diversified=True)
     pr.add_holding(db, user.id, k401.id, name="Employer stock", value=4200, category="EQUITIES",
                    is_employer_stock=True)
-    pr.add_holding(db, user.id, k401.id, name="Bond index", ticker="BND", value=8400, category="FIXED_INCOME")
+    pr.add_holding(db, user.id, k401.id, name="Bond index", ticker="BND", value=8400, category="FIXED_INCOME",
+                   is_diversified=True)
     pr.add_item(db, user.id, p.id, "investment_account", name="Brokerage", account_type="TAXABLE",
                 balance=6000, monthly_contribution=100)
+    pr.add_item(db, user.id, p.id, "investment_account", name="Health Savings Account", account_type="HSA",
+                balance=2800, monthly_contribution=150)
     pr.add_item(db, user.id, p.id, "pre_tax_contribution", name="401(k) deferral", monthly_amount=450,
                 category="retirement")
     pr.add_item(db, user.id, p.id, "pre_tax_contribution", name="HSA", monthly_amount=150, category="health")

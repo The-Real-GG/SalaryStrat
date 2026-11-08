@@ -139,6 +139,7 @@ def analyze_retirement(
 
     monthly_gross_income = annual_gross_income / 12 if annual_gross_income > 0 else 0.0
     total_employer_monthly_match = 0.0
+    match_details = []
 
     for acc in accounts:
         if acc.employer_match_rate > 0 and acc.employer_match_cap > 0 and monthly_gross_income > 0:
@@ -146,6 +147,18 @@ def analyze_retirement(
             actual_matchable_contrib = min(acc.monthly_contribution, matchable_income)
             monthly_match = actual_matchable_contrib * acc.employer_match_rate
             total_employer_monthly_match += monthly_match
+
+            extra_needed = max(0.0, matchable_income - acc.monthly_contribution)
+            match_details.append({
+                "account": acc.name,
+                "match_rate": acc.employer_match_rate,
+                "match_cap_pct_of_salary": acc.employer_match_cap,
+                "contribution_for_full_match": round(matchable_income, 2),
+                "current_contribution": round(acc.monthly_contribution, 2),
+                "extra_contribution_needed": round(extra_needed, 2),
+                "monthly_match_received": round(monthly_match, 2),
+                "monthly_match_forgone": round(extra_needed * acc.employer_match_rate, 2),
+            })
 
     total_monthly_contribution = total_user_monthly_contrib + total_employer_monthly_match
 
@@ -163,6 +176,11 @@ def analyze_retirement(
         target_nest_egg, total_current_balance, real_rate, years_to_retirement
     )
     monthly_contribution_shortfall = max(0.0, required_total_monthly_savings - total_monthly_contribution)
+    if years_to_retirement <= 0:
+        # Already at/after target retirement age: more monthly saving can't close the gap in time,
+        # and the lump-sum remainder must not be reported as a "monthly" amount.
+        required_total_monthly_savings = 0.0
+        monthly_contribution_shortfall = 0.0
 
     benchmark_status = check_fidelity_benchmarks(current_age, annual_gross_income, total_current_balance)
 
@@ -189,5 +207,7 @@ def analyze_retirement(
         "monthly_contribution_shortfall": round(monthly_contribution_shortfall, 2),
         "status": status,
         "age_benchmark_evaluation": benchmark_status,
+        "employer_match_analysis": match_details,
+        "total_extra_contribution_for_full_match": round(sum(m["extra_contribution_needed"] for m in match_details), 2),
+        "total_monthly_match_forgone": round(sum(m["monthly_match_forgone"] for m in match_details), 2),
     }
-

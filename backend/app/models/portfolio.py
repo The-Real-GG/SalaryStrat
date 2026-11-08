@@ -5,7 +5,7 @@ is a straight mapping.
 """
 from datetime import date, datetime
 
-from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.configuration.database import Base
@@ -36,7 +36,8 @@ class Portfolio(Base):
     risk_tolerance: Mapped[str] = mapped_column(String(16), nullable=False, default="moderate")
     dependents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     target_retirement_age: Mapped[int] = mapped_column(Integer, nullable=False, default=67)
-    target_emergency_months: Mapped[float] = mapped_column(Rate, nullable=False, default=6)
+    # NULL = automatic: the engine picks the recommended reserve for the user's income stability.
+    target_emergency_months: Mapped[float | None] = mapped_column(Rate, nullable=True, default=None)
     desired_annual_retirement_expenses: Mapped[float | None] = mapped_column(Money)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
@@ -150,6 +151,8 @@ class InvestmentHolding(Base):
     value: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     category: Mapped[str] = mapped_column(String(16), nullable=False, default="EQUITIES")
     is_employer_stock: Mapped[bool] = mapped_column(default=False, nullable=False)
+    # True for index funds / ETFs / mutual funds; False for individual stocks (used for concentration risk).
+    is_diversified: Mapped[bool] = mapped_column(default=False, nullable=False, server_default=false())
     account = relationship("InvestmentAccount", back_populates="holdings")
 
 

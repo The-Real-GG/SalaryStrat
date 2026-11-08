@@ -17,6 +17,8 @@ from typing import List, Dict, Any, Optional
 DEFAULT_EQUITY_BASE_AGE = 110
 DEFAULT_SINGLE_STOCK_THRESHOLD = 0.10
 DEFAULT_HHI_THRESHOLD = 0.25
+CONCENTRATION_PENALTY_PER_EXCESS = 50.0   # points lost per 100% of portfolio held above the single-stock threshold
+MAX_CONCENTRATION_PENALTY = 30.0
 
 ASSET_CLASS_RETURNS = {
     "EQUITIES": 0.075,  # 7.5% expected annual return
@@ -39,6 +41,7 @@ class InvestmentHolding:
     category: str  # 'EQUITIES', 'FIXED_INCOME', 'CASH', 'OTHER'
     ticker: Optional[str] = None
     is_employer_stock: bool = False
+    is_diversified: bool = False   # True for index funds / ETFs / mutual funds; False for individual stocks
 
 
 def calculate_target_allocation(age: int, risk_tolerance: str = "MODERATE") -> Dict[str, float]:
@@ -59,25 +62,32 @@ def calculate_target_allocation(age: int, risk_tolerance: str = "MODERATE") -> D
 
 
 def calculate_hhi_concentration(holdings: List[InvestmentHolding], total_value: float) -> Dict[str, Any]:
+    empty = {
+        "hhi_index": 0.0,
+        "is_concentrated": False,
+        "flagged_single_stocks": [],
+        "employer_stock_exposure_pct": 0.0,
+        "excess_single_stock_weight": 0.0,
+    }
     if total_value <= 0:
-        return {
-            "hhi_index": 0.0,
-            "is_concentrated": False,
-            "flagged_single_stocks": [],
-            "employer_stock_exposure": 0.0,
-        }
+        return empty
 
     hhi_sum = 0.0
     flagged_single_stocks = []
     employer_stock_total = 0.0
+    excess_weight = 0.0
 
     for holding in holdings:
         weight = holding.value / total_value
-        hhi_sum += weight ** 2
-
         if holding.is_employer_stock:
             employer_stock_total += holding.value
 
+        # A diversified fund already spreads its money across hundreds of companies, so it is not a
+        # single-company bet and must not count towards concentration.
+        if holding.is_diversified and not holding.is_employer_stock:
+            continue
+
+        hhi_sum += weight ** 2
         if weight >= DEFAULT_SINGLE_STOCK_THRESHOLD and holding.category.upper() == "EQUITIES":
             flagged_single_stocks.append({
                 "name": holding.name,
@@ -85,15 +95,21 @@ def calculate_hhi_concentration(holdings: List[InvestmentHolding], total_value: 
                 "weight": round(weight, 4),
                 "value": round(holding.value, 2),
             })
-
-    employer_exposure_weight = employer_stock_total / total_value
+            excess_weight += weight - DEFAULT_SINGLE_STOCK_THRESHOLD
 
     return {
         "hhi_index": round(hhi_sum, 4),
         "is_concentrated": hhi_sum >= DEFAULT_HHI_THRESHOLD,
         "flagged_single_stocks": flagged_single_stocks,
-        "employer_stock_exposure_pct": round(employer_exposure_weight, 4),
+        "employer_stock_exposure_pct": round(employer_stock_total / total_value, 4),
+        "excess_single_stock_weight": round(excess_weight, 4),
     }
+
+
+def calculate_concentration_penalty(concentration: Dict[str, Any]) -> float:
+    """Score points lost for holding too much in individual stocks (0 to 30)."""
+    excess = concentration.get("excess_single_stock_weight", 0.0)
+    return round(min(MAX_CONCENTRATION_PENALTY, excess * CONCENTRATION_PENALTY_PER_EXCESS), 1)
 
 
 def analyze_investments(
@@ -111,6 +127,7 @@ def analyze_investments(
             "expected_annual_return": 0.0,
             "allocation_drift": {},
             "target_alignment_pct": 0.0,
+            "concentration_penalty_points": 0.0,
             "concentration_analysis": calculate_hhi_concentration([], 0.0),
             "status": "No Investment Data",
         }
@@ -140,6 +157,7 @@ def analyze_investments(
     )
 
     concentration = calculate_hhi_concentration(holdings, total_portfolio_value)
+    concentration_penalty = calculate_concentration_penalty(concentration)
 
     equity_drift = abs(allocation_drift.get("EQUITIES", 0.0))
     if equity_drift <= 0.05 and not concentration["is_concentrated"]:
@@ -155,8 +173,8 @@ def analyze_investments(
         "target_allocation": targets,
         "allocation_drift": allocation_drift,
         "target_alignment_pct": round(target_alignment_pct, 4),
+        "concentration_penalty_points": concentration_penalty,
         "expected_annual_return": round(expected_return, 4),
         "concentration_analysis": concentration,
         "status": status,
     }
-

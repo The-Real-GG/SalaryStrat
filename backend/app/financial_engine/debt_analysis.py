@@ -3,7 +3,7 @@ my notes:
 
 - DEFAULT_HIGH_INTEREST_THRESHOLD constant: benchmark APR threshold (8.0%) above which debt is flagged as toxic/high-interest
 - DebtItem dataclass: schema for individual debt accounts (name, balance, APR, minimum payment)
-- calculate_dti function: computes Debt-to-Income ratio against net monthly income
+- calculate_dti function: computes Debt-to-Income ratio (gross income when provided, per lending standards)
 - calculate_payoff_timeline function: calculates fixed amortization months and total interest for a single debt balance
 - analyze_debts function: primary analysis engine computing aggregate debt load, high-interest exposure, and risk level
 - toxic_debts filter: isolates debts with high APR to prioritize over lower-yielding investments
@@ -64,15 +64,28 @@ def calculate_payoff_timeline(balance: float, apr: float, monthly_payment: float
 def analyze_debts(
         debts: List[DebtItem],
         net_monthly_income: float,
-        high_interest_threshold: float = DEFAULT_HIGH_INTEREST_THRESHOLD,) -> Dict[str, Any]:
+        high_interest_threshold: float = DEFAULT_HIGH_INTEREST_THRESHOLD,
+        gross_monthly_income: Optional[float] = None,) -> Dict[str, Any]:
+    # The 20% / 36% DTI bands below are the lending-industry standard, which is measured against
+    # GROSS income. Use gross when supplied; fall back to net (stricter) otherwise.
+    if gross_monthly_income is not None and gross_monthly_income > 0:
+        dti_income, dti_basis = gross_monthly_income, "gross"
+    else:
+        dti_income, dti_basis = net_monthly_income, "net"
+
     if not debts:
         return {
             "total_debt_balance": 0.0,
             "total_minimum_payments": 0.0,
             "dti_ratio": 0.0,
             "dti_status": "Low Risk",
+            "dti_basis": dti_basis,
             "has_high_interest_debt": False,
             "high_interest_debts": [],
+            "toxic_balance": 0.0,
+            "toxic_balance_pct_of_income": 0.0,
+            "has_unpayable_debt": False,
+            "unpayable_debts": [],
             "debt_summaries": [],
             "total_estimated_interest": 0.0,
             "longest_payoff_months": 0.0,
@@ -81,7 +94,7 @@ def analyze_debts(
     total_balance = sum(d.balance for d in debts)
     total_min_payments = sum(d.minimum_payment for d in debts)
 
-    dti_ratio = calculate_dti(total_min_payments, net_monthly_income)
+    dti_ratio = calculate_dti(total_min_payments, dti_income)
     if dti_ratio <= 0.20:
         dti_status = "Low Risk"
     elif dti_ratio <= 0.36:
@@ -100,7 +113,12 @@ def analyze_debts(
         if d.apr >= high_interest_threshold
     ]
 
+    toxic_balance = sum(t["balance"] for t in toxic_debts)
+    annual_income = dti_income * 12.0
+    toxic_pct_of_income = round(toxic_balance / annual_income, 4) if annual_income > 0 else 0.0
+
     individual_summaries = []
+    unpayable_debts = []
     total_estimated_interest = 0.0
     longest_payoff_months = 0.0
 
@@ -110,6 +128,16 @@ def analyze_debts(
         if timeline["is_payable"] and timeline["months"] != float("inf"):
             total_estimated_interest += timeline["total_interest"]
             longest_payoff_months = max(longest_payoff_months, timeline["months"])
+
+        if not timeline["is_payable"] and d.balance > 0:
+            monthly_interest = d.balance * d.apr / 12.0
+            unpayable_debts.append({
+                "name": d.name,
+                "balance": d.balance,
+                "minimum_payment": d.minimum_payment,
+                "monthly_interest": round(monthly_interest, 2),
+                "payment_gap": round(max(0.0, monthly_interest - d.minimum_payment), 2),
+            })
 
         individual_summaries.append({
             "name": d.name,
@@ -127,8 +155,13 @@ def analyze_debts(
         "total_minimum_payments": round(total_min_payments, 2),
         "dti_ratio": dti_ratio,
         "dti_status": dti_status,
+        "dti_basis": dti_basis,
         "has_high_interest_debt": len(toxic_debts) > 0,
         "high_interest_debts": toxic_debts,
+        "toxic_balance": round(toxic_balance, 2),
+        "toxic_balance_pct_of_income": toxic_pct_of_income,
+        "has_unpayable_debt": len(unpayable_debts) > 0,
+        "unpayable_debts": unpayable_debts,
         "debt_summaries": individual_summaries,
         "total_estimated_interest": round(total_estimated_interest, 2),
         "longest_payoff_months": longest_payoff_months,

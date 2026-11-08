@@ -20,32 +20,46 @@ DEFAULT_MIN_TARGET_MONTHS = 3.0
 DEFAULT_STANDARD_TARGET_MONTHS = 6.0
 DEFAULT_MAX_TARGET_MONTHS = 12.0
 
+# Recommended reserve by income stability (used whenever the user has not chosen their own target).
+RECOMMENDED_MONTHS_BY_STABILITY = {
+    "STABLE": 6.0,
+    "VARIABLE": 7.5,     # commission / seasonal / contract income: between stable and freelance
+    "FREELANCE": 9.0,
+}
+
 
 def calculate_emergency_fund_metrics(current_liquid_savings: float,
                                      monthly_expenses: float,
                                      essential_monthly_expenses: Optional[float] = None,
-                                     target_months: float = DEFAULT_STANDARD_TARGET_MONTHS,
+                                     target_months: Optional[float] = None,
                                      monthly_allocated_savings: float = 0.0,
                                      job_stability: str = "STABLE",
                                      ) -> Dict[str, Any]:
     base_expense = essential_monthly_expenses if essential_monthly_expenses and essential_monthly_expenses > 0 else monthly_expenses
 
+    # target_months=None means "automatic": use the recommendation for this income stability.
+    # An explicit value is always respected as the user's own choice (no hidden overrides).
+    recommended_months = RECOMMENDED_MONTHS_BY_STABILITY.get((job_stability or "STABLE").upper(),
+                                                             DEFAULT_STANDARD_TARGET_MONTHS)
+    if target_months is None:
+        target_months = recommended_months
+        target_source = "Recommended for your income stability"
+    else:
+        target_source = "Your own target"
+
     if base_expense <= 0:
         return {
             "current_months_covered": 0.0,
             "target_months": target_months,
+            "recommended_months": recommended_months,
+            "target_source": target_source,
+            "target_below_recommended": target_months < recommended_months,
             "target_amount": 0.0,
             "shortfall": 0.0,
             "status": "No Expense Data",
             "months_to_reach_target": 0.0,
             "cash_drag_amount": 0.0,
         }
-
-    if target_months == DEFAULT_STANDARD_TARGET_MONTHS:
-        if job_stability.upper() == "VARIABLE":
-            target_months = 6.0
-        elif job_stability.upper() == "FREELANCE":
-            target_months = 9.0
 
     current_months = current_liquid_savings / base_expense
     target_amount = base_expense * target_months
@@ -77,6 +91,9 @@ def calculate_emergency_fund_metrics(current_liquid_savings: float,
         "base_monthly_expense": round(base_expense, 2),
         "current_months_covered": round(current_months, 2),
         "target_months": target_months,
+        "recommended_months": recommended_months,
+        "target_source": target_source,
+        "target_below_recommended": target_months < recommended_months,
         "target_amount": round(target_amount, 2),
         "shortfall": round(shortfall, 2),
         "status": status,
