@@ -58,3 +58,19 @@ def update_ira(db: Session, user_id: int, ira_id: int, /, **fields) -> RothIRAAc
 def delete_ira(db: Session, user_id: int, ira_id: int) -> None:
     db.delete(get_ira(db, user_id, ira_id))
     db.flush()
+
+
+def set_contribution_totals(db: Session, user_id: int, ira_id: int, *, contributions_balance: float,
+                            ytd_contributions: float, ytd_year: int) -> RothIRAAccount:
+    """
+    Internal use by ira_service.record_contribution. The totals are protected from ordinary edits
+    (clean_fields blocks them), so this is the one place they can be written.
+    """
+    if min(contributions_balance, ytd_contributions) < 0:
+        raise ValidationError("Contribution totals cannot be negative.")
+    row = get_ira(db, user_id, ira_id)
+    row.contributions_balance = round(float(contributions_balance), 2)
+    row.ytd_contributions = round(float(ytd_contributions), 2)
+    row.ytd_year = int(ytd_year)
+    db.flush()
+    return row

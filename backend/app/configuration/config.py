@@ -95,6 +95,13 @@ if APP_ENV == "production" and IS_SQLITE:
     )
 
 
+# Local-development shortcut: lets you click "Continue as demo user" instead of signing in with
+# Google. Only honoured when APP_ENV is not "production", so it cannot be switched on in a deployment
+# that is correctly configured.
+DEV_LOGIN = (APP_ENV != "production"
+             and str(get_setting("DEV_LOGIN", "")).strip().lower() in {"1", "true", "yes", "on"})
+
+
 def describe_database() -> str:
     """Human-readable summary that never includes the password."""
     if IS_SQLITE:
