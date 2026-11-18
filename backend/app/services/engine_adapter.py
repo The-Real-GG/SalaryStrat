@@ -19,12 +19,12 @@ MODELLING CONVENTIONS (also shown to the user as "assumptions" with every analys
   6. Accounts with neither holdings nor an allocation can't be classified and are left out of
      the allocation analysis.
 """
-from backend.app.models.types import TAX_ADVANTAGED_TYPES
+from backend.app.models.types import RETIREMENT_ACCOUNT_TYPES
 
 EXPENSE_FIELDS = ("housing", "transportation", "food", "utilities", "insurance", "healthcare",
                   "education", "entertainment", "subscriptions", "other")
 ESSENTIAL_FIELDS = ("housing", "transportation", "food", "utilities", "insurance", "healthcare")
-RETIREMENT_TYPES = TAX_ADVANTAGED_TYPES - {"HSA"}
+RETIREMENT_TYPES = RETIREMENT_ACCOUNT_TYPES
 HEALTH_RESERVE_PURPOSES = {"health", "medical", "hsa"}
 
 # Our dropdown values -> the engine's vocabulary.
@@ -66,7 +66,7 @@ def total_debt_payments(debts) -> float:
 
 def _pre_tax_category(raw: str) -> str:
     text = (raw or "").lower()
-    if "401" in text or "retire" in text or "403" in text:
+    if "401" in text or "403" in text or "457" in text or "retire" in text:
         return "401K"
     if "hsa" in text or "health" in text:
         return "HSA"

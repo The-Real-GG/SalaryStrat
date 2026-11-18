@@ -2,11 +2,11 @@
 import streamlit as st
 
 from backend.app.configuration.database import session_scope
-from backend.app.models import types as T
+from backend.app.models import choices as C
 from backend.app.repositories import portfolio_repository as pr
 from backend.app.repositories import user_repository as users
 from backend.app.repositories.errors import RepositoryError
-from backend.app.services.portfolio_service import SyncError, sync_holdings, sync_items
+from backend.app.services.portfolio_service import SyncError, SyncResult, sync_holdings, sync_items
 from frontend import state, tables
 from frontend.tables import Col
 
@@ -14,61 +14,60 @@ uid = state.require_user()
 pid = state.active_portfolio_id()
 version = state.data_version()
 
-EMPLOYMENT = ["employed", "self_employed", "unemployed", "student", "retired", "other"]
-STABILITY = {"high": "Stable (steady salaried income)", "medium": "Variable (commission, seasonal or contract)",
-             "low": "Unstable (freelance or irregular)"}
-RISK = ["conservative", "moderate", "aggressive"]
+EMPLOYMENT = dict(C.EMPLOYMENT_CHOICES)
+STABILITY = dict(C.STABILITY_CHOICES)
+RISK = dict(C.RISK_CHOICES)
 
 CASH_COLS = [
     Col("name", "Account name", "text"),
-    Col("account_type", "Type", "select", tuple(sorted(T.CASH_ACCOUNT_TYPES))),
+    Col("account_type", "Type", "select", C.CASH_ACCOUNT_CHOICES),
     Col("balance", "Balance", "money"),
     Col("interest_rate", "Interest rate (APY %)", "percent"),
     Col("monthly_contribution", "Monthly deposit", "money"),
-    Col("purpose", "Purpose", "text", help="e.g. emergency, general, goal. Use 'health' for money set aside for medical costs."),
+    Col("purpose", "Purpose", "select", C.CASH_PURPOSE_CHOICES, help="Pick 'Health / medical costs' for money set aside for medical bills."),
 ]
 DEBT_COLS = [
     Col("name", "Debt name", "text"),
-    Col("debt_type", "Type", "select", tuple(sorted(T.DEBT_TYPES))),
+    Col("debt_type", "Type", "select", C.DEBT_CHOICES),
     Col("balance", "Balance owed", "money"),
     Col("apr", "APR %", "percent", help="Annual interest rate, e.g. 23.99"),
     Col("minimum_payment", "Minimum monthly payment", "money"),
-    Col("remaining_term_months", "Months remaining", "int", help="Optional"),
+    Col("remaining_term_months", "Months remaining", "int", help="Optional", optional=True),
     Col("is_variable_rate", "Variable rate", "bool"),
 ]
 ACCOUNT_COLS = [
     Col("name", "Account name", "text"),
-    Col("account_type", "Type", "select", tuple(sorted(T.INVESTMENT_ACCOUNT_TYPES))),
+    Col("account_type", "Type", "select", C.INVESTMENT_ACCOUNT_CHOICES),
     Col("balance", "Balance", "money"),
     Col("monthly_contribution", "Your monthly contribution", "money"),
-    Col("employer_match_rate", "Employer match %", "percent", help="50 = employer adds 50¢ for each $1 you contribute"),
+    Col("employer_match_rate", "Employer match %", "percent", help="50 = employer adds 50\u00a2 for each $1 you contribute"),
     Col("employer_match_cap", "Match limit (% of salary)", "percent", help="e.g. 6 = match applies to the first 6% of your salary"),
 ]
 HOLDING_COLS = [
     Col("name", "Holding", "text"),
     Col("ticker", "Ticker", "text"),
     Col("value", "Value", "money"),
-    Col("category", "Asset class", "select", tuple(sorted(T.HOLDING_CATEGORIES))),
+    Col("category", "Asset class", "select", C.HOLDING_CHOICES),
     Col("is_diversified", "Diversified fund", "bool", help="Tick for index funds, ETFs and mutual funds. Leave unticked for an individual company's stock."),
     Col("is_employer_stock", "Employer stock", "bool"),
 ]
 INSURANCE_COLS = [
     Col("name", "Policy name", "text"),
-    Col("insurance_type", "Type", "select", tuple(sorted(T.INSURANCE_TYPES))),
+    Col("insurance_type", "Type", "select", C.INSURANCE_CHOICES),
     Col("coverage_amount", "Coverage ($)", "money", help="Life: death benefit. Disability: the MONTHLY benefit. Health: leave 0."),
     Col("premium", "Premium", "money"),
-    Col("premium_frequency", "Premium paid", "select", tuple(sorted(T.PREMIUM_FREQUENCIES))),
+    Col("premium_frequency", "Premium paid", "select", C.PREMIUM_FREQUENCY_CHOICES),
     Col("deductible", "Deductible", "money", help="For health insurance this is used as your out-of-pocket exposure."),
     Col("employer_provided", "Through employer", "bool"),
 ]
 PRETAX_COLS = [
     Col("name", "Deduction", "text"),
     Col("monthly_amount", "Monthly amount", "money"),
-    Col("category", "Category", "text", help="e.g. 401k, HSA, FSA, pension"),
+    Col("category", "Category", "select", C.PRETAX_CHOICES),
 ]
 ASSET_COLS = [
     Col("name", "Asset", "text"),
-    Col("asset_type", "Type", "text", help="e.g. real_estate, vehicle"),
+    Col("asset_type", "Type", "select", C.ASSET_CHOICES),
     Col("current_value", "Current value", "money"),
     Col("associated_debt", "Debt against it", "money"),
 ]
@@ -76,9 +75,9 @@ GOAL_COLS = [
     Col("name", "Goal", "text"),
     Col("target_amount", "Target amount", "money"),
     Col("current_amount", "Saved so far", "money"),
-    Col("target_date", "Target date", "date"),
-    Col("priority", "Priority (1 = highest, 5 = lowest)", "int"),
-    Col("category", "Category", "text", help="Use 'education' for a college fund; it feeds your life-insurance needs."),
+    Col("target_date", "Target date", "date", optional=True),
+    Col("priority", "Priority (1 = highest, 5 = lowest)", "int", default=3),
+    Col("category", "Category", "select", C.GOAL_CHOICES, help="'Education / college' feeds your life-insurance needs."),
 ]
 
 
@@ -99,12 +98,20 @@ def save(action) -> None:
         st.rerun()
 
 
-def items_form(kind: str, cols: list[Col], caption: str | None = None) -> None:
+def items_form(kind: str, cols: list[Col], caption: str, add_title: str) -> None:
+    st.caption(caption)
+    new = tables.add_form(cols, key=f"add_{kind}_{pid}_{version}", title=add_title)
+    if new is not None:
+        def _add(db):
+            pr.add_item(db, uid, pid, kind, **new)
+            return SyncResult(added=1)
+        save(_add)
     with session_scope() as db:
         items = pr.list_items(db, uid, pid, kind)
-    with st.form(f"form_{kind}_{pid}_{version}"):
-        if caption:
-            st.caption(caption)
+    if not items:
+        st.info("Nothing here yet. Use the \u2795 form above to add your first one.")
+        return
+    with st.form(f"form_{kind}_{pid}_{version}", border=False):
         rows = tables.editor(items, cols, key=f"editor_{kind}_{pid}_{version}")
         submitted = st.form_submit_button("Save changes", type="primary")
     if submitted:
@@ -137,12 +144,12 @@ with tabs[0]:
         st.subheader("This plan")
         plan_name = st.text_input("Plan name", value=plan.name)
         c3, c4 = st.columns(2)
-        employment = c3.selectbox("Employment status", EMPLOYMENT, index=EMPLOYMENT.index(plan.employment_status)
-                                  if plan.employment_status in EMPLOYMENT else 0)
+        employment = c3.selectbox("Employment status", list(EMPLOYMENT), format_func=EMPLOYMENT.get,
+                                  index=list(EMPLOYMENT).index(plan.employment_status) if plan.employment_status in EMPLOYMENT else 0)
         stability = c4.selectbox("Income stability", list(STABILITY), format_func=STABILITY.get,
                                  index=list(STABILITY).index(plan.job_stability),
                                  help="Sizes your emergency fund: 6 months if stable, 7.5 if variable, 9 if unstable or self-employed.")
-        risk = c3.selectbox("Investing style", RISK, index=RISK.index(plan.risk_tolerance))
+        risk = c3.selectbox("Investing style", list(RISK), format_func=RISK.get, index=list(RISK).index(plan.risk_tolerance))
         dependents = c4.number_input("People who depend on your income", min_value=0, max_value=30, value=int(plan.dependents))
         retire_age = c3.number_input("Target retirement age", min_value=30, max_value=100, value=int(plan.target_retirement_age))
         emergency = c4.number_input("Emergency fund target (months, 0 = automatic)", min_value=0.0, max_value=60.0, step=0.5,
@@ -219,18 +226,19 @@ with tabs[1]:
 
 # ------------------------------------------------------------------------------ cash
 with tabs[2]:
-    items_form("cash_account", CASH_COLS, "Checking, savings, money-market and CD accounts. Click the empty bottom row to add one; "
-                                          "select a row and press Delete to remove it.")
+    items_form("cash_account", CASH_COLS, "Checking, savings, money-market and CD accounts. Change any cell below and press Save; "
+               "tick Remove to delete a row.", "Add a cash account")
 
 # ----------------------------------------------------------------------------- debts
 with tabs[3]:
-    items_form("debt", DEBT_COLS, "Every loan and credit card, including your mortgage. Enter the interest rate as a percent (23.99, not 0.2399).")
+    items_form("debt", DEBT_COLS, "Every loan and credit card, including your mortgage. Enter interest rates as percents (23.99, not 0.2399).",
+               "Add a debt")
 
 # ----------------------------------------------------------------------- investments
 with tabs[4]:
     st.subheader("Accounts")
     items_form("investment_account", ACCOUNT_COLS, "401(k), IRAs, HSA and brokerage accounts. HSAs count as health reserves; "
-                                                   "401(k)s and IRAs drive your retirement projection.")
+               "401(k)s and IRAs drive your retirement projection.", "Add an investment account")
     if not accounts:
         st.info("Add an account above, then come back here to list what's inside it.")
     else:
@@ -239,12 +247,21 @@ with tabs[4]:
                               key=f"holding_account_{pid}")
         with session_scope() as db:
             holdings = pr.list_holdings(db, uid, chosen)
-        with st.form(f"holdings_{chosen}_{version}"):
-            st.caption("List the funds or stocks in this account. This drives the allocation and concentration analysis.")
-            hrows = tables.editor(holdings, HOLDING_COLS, key=f"editor_holdings_{chosen}_{version}")
-            h_saved = st.form_submit_button("Save holdings", type="primary")
-        if h_saved:
-            save(lambda db: sync_holdings(db, uid, chosen, hrows))
+        st.caption("List the funds or stocks in this account. This drives the allocation and concentration analysis.")
+        new_holding = tables.add_form(HOLDING_COLS, key=f"add_holding_{chosen}_{version}", title="Add a holding")
+        if new_holding is not None:
+            def _add_holding(db):
+                pr.add_holding(db, uid, chosen, **new_holding)
+                return SyncResult(added=1)
+            save(_add_holding)
+        if holdings:
+            with st.form(f"holdings_{chosen}_{version}", border=False):
+                hrows = tables.editor(holdings, HOLDING_COLS, key=f"editor_holdings_{chosen}_{version}")
+                h_saved = st.form_submit_button("Save holdings", type="primary")
+            if h_saved:
+                save(lambda db: sync_holdings(db, uid, chosen, hrows))
+        else:
+            st.info("No holdings listed for this account yet.")
 
         with st.expander("Don't know the exact holdings? Enter a rough split instead"):
             current = next(a[3] for a in accounts if a[0] == chosen) or {}
@@ -266,13 +283,15 @@ with tabs[4]:
 # -------------------------------------------------------------------------- insurance
 with tabs[5]:
     items_form("insurance_policy", INSURANCE_COLS,
-               "Life, disability and health policies. If you have no health policy listed you are scored as uninsured.")
+               "Life, disability and health policies. If you have no health policy listed you are scored as uninsured.",
+               "Add an insurance policy")
 
 # ----------------------------------------------------------------------------- more
 with tabs[6]:
     st.subheader("Pre-tax payroll deductions")
-    items_form("pre_tax_contribution", PRETAX_COLS, "Amounts taken from your paycheck before tax (401k, HSA, FSA…). They count as savings.")
+    items_form("pre_tax_contribution", PRETAX_COLS, "Amounts taken from your paycheck before tax (401k, HSA, FSA…). They count as savings.",
+               "Add a payroll deduction")
     st.subheader("Assets")
-    items_form("asset", ASSET_COLS, "Your home, vehicles and other property.")
+    items_form("asset", ASSET_COLS, "Your home, vehicles and other property.", "Add an asset")
     st.subheader("Goals")
-    items_form("goal", GOAL_COLS, "Things you're saving for.")
+    items_form("goal", GOAL_COLS, "Things you're saving for.", "Add a goal")

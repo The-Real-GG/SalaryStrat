@@ -25,6 +25,5 @@ env/
 Thumbs.db
 
 # ADD these lines to the bottom of your existing .gitignore
-.streamlit/
 .streamlit/secrets.toml
 salarystrat_dev.db

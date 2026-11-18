@@ -6,6 +6,8 @@ We look up / create the matching database user once per session and keep its id 
 st.session_state, which lives on the server and cannot be edited from the browser. Every page and
 every database call uses that id; nothing the user types can change who they are.
 """
+from pathlib import Path
+
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -21,15 +23,34 @@ SESSION_KEYS = ("user_id", "auth_sub", "user_email", "user_name", "user_picture"
 PLACEHOLDERS = ("xxx", "replace-with", "your-", "<")
 
 
+AUTH_KEYS = ("redirect_uri", "cookie_secret", "client_id", "client_secret", "server_metadata_url")
+
+
+def auth_problems(secrets=None, cwd: Path | None = None) -> list[str]:
+    """Plain-English reasons Google sign-in can't work yet (empty list = configured)."""
+    secrets = st.secrets if secrets is None else secrets
+    secrets_path = (cwd or Path.cwd()) / ".streamlit" / "secrets.toml"
+    try:
+        cfg = secrets["auth"]
+    except Exception:
+        if not secrets_path.exists():
+            return [f"Streamlit found no secrets file at {secrets_path}. It only looks in the folder you ran "
+                    "`streamlit run` from, and the folder must be named `.streamlit` (with the dot)."]
+        return [f"{secrets_path} exists but has no [auth] section (check for a typo, and that the file is saved as "
+                "`secrets.toml`, not `secrets.toml.txt`)."]
+    problems = []
+    for key in AUTH_KEYS:
+        value = str(cfg.get(key, "") or "")
+        if not value:
+            problems.append(f"[auth] is missing `{key}`.")
+        elif any(p in value.lower() for p in PLACEHOLDERS):
+            problems.append(f"`{key}` still contains a placeholder value.")
+    return problems
+
+
 def auth_configured() -> bool:
     """True when [auth] in secrets.toml / Cloud secrets has real (non-placeholder) values."""
-    try:
-        cfg = st.secrets["auth"]
-        needed = ("redirect_uri", "cookie_secret", "client_id", "client_secret", "server_metadata_url")
-        values = [str(cfg.get(k, "")) for k in needed]
-    except Exception:
-        return False
-    return all(v and not any(p in v.lower() for p in PLACEHOLDERS) for v in values)
+    return not auth_problems()
 
 
 def _claims() -> dict | None:
@@ -73,33 +94,11 @@ def ensure_user() -> int | None:
     return st.session_state["user_id"]
 
 
-def render_login() -> None:
-    st.title("💰 SalaryStrat")
-    st.subheader("Smart financial planning for your paycheck")
-    st.write("Track your finances, get a financial-health score, and see exactly where your next dollar "
-             "should go. Sign in to get started.")
-
-    error = st.session_state.get("auth_error")
-    if error:
-        st.error(error)
-        if st.button("Sign out and try another account"):
-            logout()
-
-    if auth_configured():
-        if st.button("Sign in with Google", type="primary"):
-            st.login()
-    elif not config.DEV_LOGIN:
-        st.warning("Google sign-in isn't configured yet. Add an [auth] section to `.streamlit/secrets.toml` "
-                   "(see `.streamlit/secrets.toml.example`) or to your app's Secrets on Streamlit Cloud.")
-
-    if config.DEV_LOGIN:
-        st.divider()
-        st.caption("Development mode (DEV_LOGIN is on; this is never available when APP_ENV=production).")
-        if st.button("Continue as demo user"):
-            st.session_state["dev_claims"] = {
-                "is_logged_in": True, "sub": DEMO_SUB, "email": DEMO_EMAIL,
-                "email_verified": True, "name": "Demo User"}
-            st.rerun()
+def dev_login() -> None:
+    """Development shortcut (only reachable when config.DEV_LOGIN is on): sign in as the seeded demo user."""
+    st.session_state["dev_claims"] = {"is_logged_in": True, "sub": DEMO_SUB, "email": DEMO_EMAIL,
+                                      "email_verified": True, "name": "Demo User"}
+    st.rerun()
 
 
 def logout() -> None:

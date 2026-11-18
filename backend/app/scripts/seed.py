@@ -61,8 +61,8 @@ def seed_demo(db) -> tuple[int, int]:
     pr.add_item(db, user.id, p.id, "investment_account", name="Health Savings Account", account_type="HSA",
                 balance=2800, monthly_contribution=150)
     pr.add_item(db, user.id, p.id, "pre_tax_contribution", name="401(k) deferral", monthly_amount=450,
-                category="retirement")
-    pr.add_item(db, user.id, p.id, "pre_tax_contribution", name="HSA", monthly_amount=150, category="health")
+                category="401k")
+    pr.add_item(db, user.id, p.id, "pre_tax_contribution", name="HSA", monthly_amount=150, category="hsa")
     pr.add_item(db, user.id, p.id, "insurance_policy", name="Employer term life", insurance_type="life",
                 coverage_amount=150000, premium=0, employer_provided=True)
     pr.add_item(db, user.id, p.id, "insurance_policy", name="Health PPO", insurance_type="health",

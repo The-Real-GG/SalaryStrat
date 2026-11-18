@@ -5,7 +5,7 @@ import streamlit as st
 from backend.app.configuration.database import session_scope
 from backend.app.services import analysis_service as svc
 from backend.app.services.errors import IncompleteProfileError
-from frontend import state
+from frontend import state, theme
 from frontend.formatting import CATEGORY_LABELS, PRIORITY_LABELS, money, months, pct, score_badge
 
 uid = state.require_user()
@@ -64,16 +64,20 @@ def details(domains: dict) -> None:
 
 
 # ============================================================================ page
-st.title("Dashboard")
+first, _last = theme.first_last(st.session_state.get("user_name"), st.session_state.get("user_email"))
+st.title(f"{first}\u2019s Dashboard")
 state.show_flash()
 data = load_dashboard(uid, pid, state.data_version())
 overview, result = data["overview"], data["result"]
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Net worth", money(overview["net_worth"]))
-c2.metric("Monthly surplus", money(overview["monthly_surplus"]), help="Take-home income minus expenses and debt payments")
-c3.metric("Total assets", money(overview["total_assets"]))
-c4.metric("Total debt", money(overview["total_debt"]))
+st.markdown('<div style="height:.4rem"></div>' + theme.avatar(st.session_state.get("user_picture"), first, 170)
+            + '<div style="height:1.4rem"></div>', unsafe_allow_html=True)
+
+stats = [("Net Worth", money(overview["net_worth"])), ("Monthly Surplus", money(overview["monthly_surplus"])),
+         ("Total Assets", money(overview["total_assets"])), ("Total Debt", money(overview["total_debt"]))]
+for column, (label, value) in zip(st.columns(4), stats):
+    column.markdown(theme.stat(label, value), unsafe_allow_html=True)
+st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
 
 if result is None:
     st.warning("Complete these details to see your financial-health score:")
@@ -82,31 +86,32 @@ if result is None:
     st.page_link("frontend/views/portfolio.py", label="Go to My Portfolio", icon="🧾")
     st.stop()
 
-st.divider()
-left, right = st.columns([1, 2])
-with left:
-    st.subheader("Financial health")
-    st.metric("Score", f"{result['composite_score']:.1f} / 100", delta=result["grade"], delta_color="off")
-    st.progress(min(1.0, result["composite_score"] / 100))
-    st.write(f"**Biggest drag on your score:** {result['primary_bottleneck']}")
-    if st.button("Re-run analysis"):
+left, right = st.columns([1, 2.6], gap="large")
+with left.container(key="score_left"):
+    st.markdown(f'<div class="ss-score-label">Financial Health Score</div>'
+                f'<div class="ss-score-value">{result["composite_score"]:.1f}/100</div>'
+                f'{theme.plain_bar(result["composite_score"])}'
+                f'<span class="ss-grade">{theme.esc(result["grade"])}</span>', unsafe_allow_html=True)
+    if st.button("Re-run analysis \u27f3", width="stretch"):
         with session_scope() as db:
             svc.run_analysis(db, uid, pid, force=True)
         state.bump_data_version()
         st.rerun()
-with right:
-    st.subheader("Score breakdown")
+    st.markdown(f'<div class="ss-risk-label">Biggest Risk:</div><div class="ss-risk-value">'
+                f'{theme.esc(result["primary_bottleneck"])}</div>', unsafe_allow_html=True)
+with right.container(key="score_right"):
+    st.markdown('<div class="ss-score-label" style="margin-bottom:.7rem">Score Breakdown</div>', unsafe_allow_html=True)
+    rows = []
     for key in SUB_ORDER:
         label = CATEGORY_LABELS[key]
         if key in result["sub_scores"]:
             score = result["sub_scores"][key]
-            lost = result["points_lost"].get(key, 0.0)
-            st.write(f"{score_badge(score)} **{label}** — {score:.0f}/100 · costs {lost:.1f} points")
-            st.progress(min(1.0, score / 100))
+            rows.append(theme.bar(score, label, f"{score:.0f}/100 \u00b7 costs {result['points_lost'].get(key, 0.0):.1f} pts"))
         else:
-            st.write(f"⚪ **{label}** — not scored: {result['unscored'].get(key, 'not enough data')}")
+            rows.append(theme.bar(0, label, f"not scored: {result['unscored'].get(key, 'not enough data')}", empty=True))
+    st.markdown("".join(rows), unsafe_allow_html=True)
 
-st.divider()
+st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
 st.subheader("Your action plan")
 plan = result["plan_summary"]
 if plan:
@@ -130,7 +135,7 @@ history = data["history"]
 if len(history) >= 2:
     st.subheader("Score over time")
     frame = pd.DataFrame(history)
-    st.line_chart(frame.set_index("created_at")["composite_score"])
+    st.line_chart(frame.set_index("created_at")["composite_score"], color=theme.ORANGE)
 
 with st.expander("How this was calculated (assumptions)"):
     for line in result["assumptions"]:

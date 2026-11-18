@@ -21,7 +21,7 @@ with session_scope() as db:
 if user.avatar_url:
     st.image(user.avatar_url, width=64)
 st.write(f"**{user.name or 'No name set'}**")
-st.write(user.email)
+st.text(user.email)
 st.caption("You sign in with Google. SalaryStrat never sees or stores your Google password.")
 
 st.subheader("Your data")
