@@ -31,8 +31,11 @@ def asset_uri(name: str) -> str | None:
 
 
 def page_icon():
-    icon = ASSETS / "Icon.png"
-    return str(icon) if icon.is_file() else "💰"
+    """Browser-tab icon: the boxed Icon_App.png, else Icon.png, else an emoji."""
+    for name in ("Icon_App.png", "Icon.png"):
+        if (ASSETS / name).is_file():
+            return str(ASSETS / name)
+    return "💰"
 
 
 # --------------------------------------------------------------------------------- CSS
@@ -49,16 +52,27 @@ def _css() -> str:
 :root {{ --teal:{TEAL}; --mint:{MINT}; --orange:{ORANGE}; --sky:{SKY}; --ink:{INK}; }}
 
 /* ---------- page chrome ---------- */
-.stApp {{ background: var(--sky); }}
+html, :root {{ color-scheme: light; }}
+.stApp {{ background: var(--sky); color: var(--ink); }}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {{ color: var(--ink) !important; }}
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li, [data-testid="stMarkdownContainer"] strong,
+[data-testid="stMarkdownContainer"] em, [data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label,
+[data-testid="stForm"] label, [data-testid="stText"], [data-testid="stRadio"] label p {{ color: var(--ink) !important; }}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{ color: rgba(17,17,17,.72) !important; }}
+[data-testid="stMarkdownContainer"] a {{ color: #1c7f77 !important; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
-[data-testid="stToolbar"], [data-testid="stDecoration"], footer {{ display: none !important; }}
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stDecoration"], footer {{ display: none !important; }}
+[data-testid="stToolbar"] {{ background: transparent !important; }}
+/* The button that re-opens a collapsed side panel: always visible, in the brand colours */
+[data-testid="stExpandSidebarButton"] {{ background: var(--mint) !important; border-radius: 999px !important; color: var(--ink) !important; }}
+[data-testid="stExpandSidebarButton"] *, [data-testid="stSidebarCollapseButton"] * {{ color: var(--ink) !important; fill: var(--ink) !important; }}
 [data-testid="stHeaderActionElements"] {{ display: none !important; }}      /* the little link icon beside headings */
 [data-testid="stMainBlockContainer"], .block-container {{ padding: 3.4rem 5rem 5rem 3rem !important; max-width: 100% !important; }}
 
 /* ---------- headings ---------- */
-h1 {{ font-weight: 400 !important; font-size: clamp(2rem, 3.3vw, 3.4rem) !important; letter-spacing: -0.01em; color: var(--ink); padding: 0 0 .4rem 0 !important; }}
-h2, h3 {{ font-weight: 500 !important; color: var(--ink); }}
-.ss-accent {{ color: var(--teal); }}
+h1 {{ font-weight: 400 !important; font-size: clamp(2rem, 3.3vw, 3.4rem) !important; letter-spacing: -0.01em; padding: 0 0 .4rem 0 !important; }}
+h2, h3 {{ font-weight: 500 !important; }}
+.ss-accent {{ color: var(--teal) !important; }}
 
 /* ---------- corner icon: top-right, 50% opacity, cropped like the design, scrolls away with the page ---------- */
 [data-testid="stMainBlockContainer"] {{ position: relative; }}
@@ -81,17 +95,21 @@ section[data-testid="stSidebar"][aria-expanded="true"] {{ width: 300px !importan
 [data-testid="stSidebarUserContent"] {{ padding-top: 1.1rem; }}
 [data-testid="stSidebarContent"] {{ padding: 0 .4rem; }}
 .ss-side-logo img {{ width: 100%; max-width: 250px; display: block; margin: 0 auto; }}
-.ss-side-name {{ text-align: center; font-size: 1.35rem; line-height: 1.25; margin-top: .7rem; color: var(--ink); }}
+.ss-side-name {{ text-align: center; font-size: 1.35rem; line-height: 1.25; margin-top: .7rem; color: var(--ink) !important; }}
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ border-radius: .8rem; padding: .55rem .7rem; margin: .35rem 0 .55rem 0; color: var(--ink); }}
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p {{ font-size: 1.3rem; color: var(--ink); }}
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {{ background: rgba(50,173,163,.28); }}
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] {{ background: rgba(50,173,163,.62); }}
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p, [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] p {{ font-weight: 400 !important; }}
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ font-size: 1.35rem; color: var(--ink); }}
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ font-size: 1.35rem; color: var(--ink) !important; }}
 [data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"] {{ background: var(--teal) !important; border: 0 !important; border-radius: 1.1rem !important; min-height: 4rem; }}
 [data-testid="stSidebar"] [data-testid="stSelectbox"] input {{ font-size: 1.6rem !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }}
 [data-testid="stSidebar"] [data-testid="stSelectbox"] svg {{ fill: var(--ink) !important; }}
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] [data-testid="stIconEmoji"] {{ font-size: 1.55rem !important; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ justify-content: center !important; text-align: center; gap: 0 !important; padding-left: .7rem !important; padding-right: .7rem !important; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > *:has([data-testid="stIconEmoji"]), [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > *:has([data-testid="stIconMaterial"]),
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] [data-testid="stIconEmoji"], [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] {{ display: none !important; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > div {{ flex: 1 1 auto; width: 100%; margin: 0 !important; padding: 0 !important; justify-content: center; text-align: center; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p {{ width: 100%; margin: 0 !important; padding: 0 !important; text-align: center !important; }}
 
 /* ---------- buttons ---------- */
 .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button, [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] {{
@@ -105,31 +123,42 @@ section[data-testid="stSidebar"][aria-expanded="true"] {{ width: 300px !importan
 .stTabs [data-baseweb="tab"] {{ font-size: 1.05rem; color: var(--ink); }}
 .stTabs [aria-selected="true"] {{ color: var(--teal) !important; font-weight: 600; }}
 .stTabs [data-baseweb="tab-highlight"] {{ background: var(--teal) !important; }}
-[data-testid="stExpander"] details {{ background: rgba(255,255,255,.6); border: 1.5px solid var(--mint); border-radius: 1rem; }}
+[data-testid="stExpander"] details {{ background: rgba(255,255,255,.7) !important; border: 1.5px solid var(--mint) !important; border-radius: 1rem !important; color: var(--ink) !important; }}
+[data-testid="stExpander"] summary {{ background: transparent !important; color: var(--ink) !important; }}
+[data-testid="stExpander"] summary:hover {{ background: rgba(139,213,207,.35) !important; }}
+[data-testid="stExpander"] summary p, [data-testid="stExpander"] summary span, [data-testid="stExpander"] details p,
+[data-testid="stExpander"] details li, [data-testid="stExpander"] details strong, [data-testid="stExpander"] details label {{ color: var(--ink) !important; }}
+[data-testid="stExpander"] details [data-testid="stCaptionContainer"] p {{ color: rgba(17,17,17,.72) !important; }}
 [data-testid="stForm"] {{ background: rgba(255,255,255,.55); border: 1.5px solid var(--mint); border-radius: 1.1rem; }}
-[data-testid="stAlert"] {{ border-radius: 1rem; }}
+[data-testid="stAlert"] {{ border-radius: 1rem !important; background: rgba(255,255,255,.75) !important; border: 1.5px solid var(--mint) !important; color: var(--ink) !important; }}
+[data-testid="stAlert"] p, [data-testid="stAlert"] li, [data-testid="stAlert"] strong {{ color: var(--ink) !important; }}
+/* the "Analysing your finances..." message: a soft mint pill instead of a black box */
+[data-testid="stSpinner"] {{ background: rgba(255,255,255,.8) !important; border: 1.5px solid var(--mint) !important; border-radius: 999px !important;
+    padding: .45rem 1.2rem !important; width: fit-content; color: var(--ink) !important; box-shadow: none !important; }}
+[data-testid="stSpinner"] *, [data-testid="stSpinner"] p {{ color: var(--ink) !important; background: transparent !important; }}
+[data-testid="stSpinner"] i, [data-testid="stSpinner"] svg {{ border-top-color: var(--teal) !important; border-color: var(--mint) !important; stroke: var(--teal) !important; }}
 [data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 1.1rem; }}
 [data-testid="stMetric"] {{ background: rgba(255,255,255,.55); border-radius: 1rem; padding: .6rem 1rem; }}
 
 /* ---------- stats row, score, bars (dashboard) ---------- */
-.ss-stat-label {{ font-size: clamp(1.05rem, 1.7vw, 1.55rem); color: var(--ink); line-height: 1.2; }}
-.ss-stat-value {{ font-size: clamp(1.9rem, 3.3vw, 3.3rem); color: var(--ink); line-height: 1.15; font-weight: 400; }}
-.ss-score-label {{ font-size: clamp(1rem, 1.5vw, 1.4rem); color: var(--ink); white-space: nowrap; }}
-.ss-score-value {{ font-size: clamp(2rem, 3.5vw, 3.4rem); color: var(--ink); line-height: 1.1; margin: .1rem 0 .5rem 0; white-space: nowrap; }}
-.ss-grade {{ display: inline-block; font-size: .95rem; background: var(--mint); border-radius: 999px; padding: .1rem .7rem; margin-bottom: .4rem; }}
+.ss-stat-label {{ font-size: clamp(1.05rem, 1.7vw, 1.55rem); color: var(--ink) !important; line-height: 1.2; }}
+.ss-stat-value {{ font-size: clamp(1.9rem, 3.3vw, 3.3rem); color: var(--ink) !important; line-height: 1.15; font-weight: 400; }}
+.ss-score-label {{ font-size: clamp(1rem, 1.5vw, 1.4rem); color: var(--ink) !important; white-space: nowrap; }}
+.ss-score-value {{ font-size: clamp(2rem, 3.5vw, 3.4rem); color: var(--ink) !important; line-height: 1.1; margin: .1rem 0 .5rem 0; white-space: nowrap; }}
+.ss-grade {{ display: inline-block; font-size: .95rem; background: var(--mint); color: var(--ink) !important; border-radius: 999px; padding: .1rem .7rem; margin-bottom: .4rem; }}
 .ss-bar {{ height: 18px; border-radius: 999px; background: var(--teal); overflow: hidden; }}
 .ss-bar-fill {{ height: 100%; background: var(--orange); border-radius: 999px; }}
 .ss-bar-empty {{ background: repeating-linear-gradient(45deg, rgba(50,173,163,.35), rgba(50,173,163,.35) 8px, rgba(50,173,163,.2) 8px, rgba(50,173,163,.2) 16px); }}
 .ss-bar-row {{ margin: 0 0 1.15rem 0; }}
-.ss-bar-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .25rem; font-size: 1.1rem; color: var(--ink); }}
-.ss-bar-meta {{ font-size: .9rem; color: rgba(17,17,17,.7); white-space: nowrap; }}
-.ss-risk-label {{ font-size: 1.05rem; margin-top: .9rem; color: var(--ink); }}
-.ss-risk-value {{ font-size: 1.15rem; color: var(--ink); line-height: 1.3; }}
+.ss-bar-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .25rem; font-size: 1.1rem; color: var(--ink) !important; }}
+.ss-bar-meta {{ font-size: .9rem; color: rgba(17,17,17,.7) !important; white-space: nowrap; }}
+.ss-risk-label {{ font-size: 1.05rem; margin-top: .9rem; color: var(--ink) !important; }}
+.ss-risk-value {{ font-size: 1.15rem; color: var(--ink) !important; line-height: 1.3; }}
 .st-key-score_left {{ border-right: 3px solid var(--ink); padding-right: 1.4rem; align-self: flex-start; }}
 .st-key-score_right {{ padding-left: .6rem; }}
 
 /* ---------- landing pages ---------- */
-.ss-hero {{ text-align: center; font-size: clamp(2rem, 3.6vw, 3.8rem); font-weight: 400; margin: 0; line-height: 1.15; color: var(--ink); }}
+.ss-hero {{ text-align: center; font-size: clamp(2rem, 3.6vw, 3.8rem); font-weight: 400; margin: 0; line-height: 1.15; color: var(--ink) !important; }}
 .ss-underline {{ width: 96px; height: 3px; background: var(--mint); margin: 1.4rem auto 1.8rem auto; border-radius: 2px; }}
 .ss-landing-logo {{ position: fixed; top: 16px; left: 22px; z-index: 2; }}
 .ss-landing-logo img {{ width: clamp(220px, 24vw, 340px); display: block; }}
@@ -141,7 +170,7 @@ section[data-testid="stSidebar"][aria-expanded="true"] {{ width: 300px !importan
 .st-key-command [data-testid="stPageLink-NavLink"] {{ background: var(--teal); border-radius: 999px; padding: .75rem 2.3rem; justify-content: center; }}
 .st-key-command [data-testid="stPageLink-NavLink"]:hover {{ background: var(--mint); }}
 .st-key-command [data-testid="stPageLink-NavLink"] p {{ font-size: 1.3rem; color: var(--ink); }}
-.ss-dev-note {{ text-align: center; font-size: .85rem; color: rgba(17,17,17,.65); margin-top: 2.2rem; }}
+.ss-dev-note {{ text-align: center; font-size: .85rem; color: rgba(17,17,17,.7) !important; margin-top: 2.2rem; }}
 .ss-setup-help {{ max-width: 46rem; margin: 0 auto; text-align: left; font-size: .95rem; }}
 
 /* ---------- small screens ---------- */
@@ -164,7 +193,7 @@ def inject() -> None:
 def hide_sidebar() -> None:
     """Landing pages have no side panel."""
     st.markdown("""<style>
-[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { display: none !important; }
+[data-testid="stSidebar"], [data-testid="stExpandSidebarButton"] { display: none !important; }
 </style>""", unsafe_allow_html=True)
 
 

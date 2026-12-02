@@ -102,3 +102,19 @@ def test_bars_are_clamped_and_empty_state_has_no_fill():
 
 def test_avatar_falls_back_to_the_first_letter():
     assert ">S<" in theme.avatar(None, "sam", 80) and 'src="https://x/y.png"' in theme.avatar("https://x/y.png", "sam", 80)
+
+
+def test_tab_icon_prefers_icon_app_and_falls_back(monkeypatch, tmp_path):
+    assert theme.page_icon().endswith("Icon_App.png")
+    (tmp_path / "Icon.png").write_bytes(b"x")
+    monkeypatch.setattr(theme, "ASSETS", tmp_path)
+    assert theme.page_icon().endswith("Icon.png")
+    (tmp_path / "Icon.png").unlink()
+    assert theme.page_icon() == "💰"
+
+
+def test_sidebar_nav_has_no_emojis_and_is_centered():
+    from frontend import sidebar
+    assert [label for _, label in sidebar.NAV] == ["Dashboard", "My Portfolio", "IRA Tracker", "Account"]
+    css = theme._css()
+    assert "stIconEmoji" in css and "display: none" in css and "justify-content: center !important" in css

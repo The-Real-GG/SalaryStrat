@@ -16,7 +16,7 @@ class AnalysisSnapshot(Base):
                                               nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     composite_score: Mapped[float | None] = mapped_column(Money)
-    grade: Mapped[str | None] = mapped_column(String(8))
+    grade: Mapped[str | None] = mapped_column(String(32))   # "Excellent" is 9 characters; was String(8)
     primary_bottleneck: Mapped[str | None] = mapped_column(String(120))
     input_json: Mapped[dict | None] = mapped_column(JSON)
     result_json: Mapped[dict | None] = mapped_column(JSON)

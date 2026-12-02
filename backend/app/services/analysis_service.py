@@ -7,10 +7,12 @@ Everything returned is plain, JSON-safe Python (no ORM objects, no infinity/NaN)
 Streamlit pages can use it directly and it can be saved to the database as-is.
 """
 import json
+import logging
 import math
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.app.financial_engine.financial_health import calculate_financial_health
@@ -19,6 +21,8 @@ from backend.app.repositories import analysis_repository as snapshots
 from backend.app.repositories import portfolio_repository as portfolios
 from backend.app.services import engine_adapter as adapter
 from backend.app.services.errors import IncompleteProfileError
+
+logger = logging.getLogger(__name__)
 
 # Bump when engine scoring rules change, so cached snapshots are recomputed after a deploy.
 ENGINE_VERSION = "2"
@@ -41,6 +45,7 @@ class AnalysisResult:
     snapshot_id: int | None = None
     created_at: datetime | None = None
     reused: bool = False            # True when an identical, up-to-date analysis was already saved
+    saved: bool = True              # False when the score was calculated but could not be stored in the history
     inputs: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
@@ -58,25 +63,30 @@ def json_safe(value):
     return value
 
 
-def _from_snapshot(snap, portfolio_id: int, reused: bool) -> AnalysisResult:
-    stored = snap.result_json or {}
+def _build(stored: dict, recommendations: list, portfolio_id: int, *, snapshot_id=None, created_at=None,
+           reused=False, saved=True, inputs=None) -> AnalysisResult:
     summary = stored.get("health_summary", {})
     return AnalysisResult(
         portfolio_id=portfolio_id,
-        composite_score=summary.get("composite_score", snap.composite_score),
-        grade=summary.get("grade", snap.grade),
-        primary_bottleneck=summary.get("primary_bottleneck", snap.primary_bottleneck),
+        composite_score=summary.get("composite_score"),
+        grade=summary.get("grade"),
+        primary_bottleneck=summary.get("primary_bottleneck"),
         sub_scores=summary.get("sub_scores", {}),
         unscored=summary.get("unscored", {}),
         points_lost=summary.get("points_lost", {}),
         plan_summary=stored.get("plan_summary", {}),
         domains=stored.get("domain_analyses", {}),
-        recommendations=snap.recommendations_json or [],
+        recommendations=recommendations or [],
         assumptions=stored.get("assumptions", []),
         notes=stored.get("notes", []),
-        snapshot_id=snap.id, created_at=snap.created_at, reused=reused,
-        inputs=snap.input_json or {},
+        snapshot_id=snapshot_id, created_at=created_at, reused=reused, saved=saved,
+        inputs=inputs or {},
     )
+
+
+def _from_snapshot(snap, portfolio_id: int, reused: bool) -> AnalysisResult:
+    return _build(snap.result_json or {}, snap.recommendations_json, portfolio_id, snapshot_id=snap.id,
+                  created_at=snap.created_at, reused=reused, inputs=snap.input_json)
 
 
 def run_analysis(db: Session, user_id: int, portfolio_id: int, *, force: bool = False) -> AnalysisResult:
@@ -107,12 +117,18 @@ def run_analysis(db: Session, user_id: int, portfolio_id: int, *, force: bool = 
     action_plan = json_safe(plan["action_plan"])
     summary = stored["health_summary"]
 
-    snap = snapshots.add_snapshot(
-        db, user_id, portfolio_id,
-        composite_score=summary["composite_score"], grade=summary["grade"],
-        primary_bottleneck=summary["primary_bottleneck"],
-        input_json=inputs, result_json=stored, recommendations_json=action_plan,
-    )
+    try:
+        with db.begin_nested():                      # a savepoint: a failed save leaves the rest of the session usable
+            snap = snapshots.add_snapshot(
+                db, user_id, portfolio_id,
+                composite_score=summary["composite_score"], grade=summary["grade"],
+                primary_bottleneck=summary["primary_bottleneck"],
+                input_json=inputs, result_json=stored, recommendations_json=action_plan,
+            )
+    except SQLAlchemyError:
+        # The score itself is fine; only remembering it in the history failed. Show the result anyway.
+        logger.exception("Could not save the analysis snapshot for portfolio %s", portfolio_id)
+        return _build(stored, action_plan, portfolio_id, saved=False, inputs=inputs)
     return _from_snapshot(snap, portfolio_id, reused=False)
 
 

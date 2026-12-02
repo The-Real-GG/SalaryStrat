@@ -3,8 +3,8 @@ import streamlit as st
 
 from frontend import theme
 
-NAV = [("dashboard", "Dashboard", "📊"), ("portfolio", "My Portfolio", "🧾"),
-       ("ira", "IRA Tracker", "🏦"), ("account", "Account", "⚙️")]
+NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"),
+       ("ira", "IRA Tracker"), ("account", "Account")]
 
 
 def render(pages: dict, plans: dict[int, str]) -> None:
@@ -15,8 +15,8 @@ def render(pages: dict, plans: dict[int, str]) -> None:
         st.markdown(theme.avatar(st.session_state.get("user_picture"), first, 96)
                     + f'<div class="ss-side-name">{theme.esc(first)}<br>{theme.esc(last)}</div><hr class="ss-rule">',
                     unsafe_allow_html=True)
-        for key, label, icon in NAV:
-            st.page_link(pages[key], label=label, icon=icon)
+        for key, label in NAV:
+            st.page_link(pages[key], label=label)
         st.markdown('<hr class="ss-rule">', unsafe_allow_html=True)
 
         ids = list(plans)

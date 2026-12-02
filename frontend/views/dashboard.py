@@ -1,11 +1,13 @@
 """Dashboard: net worth, financial-health score, funded action plan and score history."""
+import logging
+
 import pandas as pd
 import streamlit as st
 
 from backend.app.configuration.database import session_scope
 from backend.app.services import analysis_service as svc
 from backend.app.services.errors import IncompleteProfileError
-from frontend import state, theme
+from frontend import charts, state, theme
 from frontend.formatting import CATEGORY_LABELS, PRIORITY_LABELS, money, months, pct, score_badge
 
 uid = state.require_user()
@@ -67,7 +69,13 @@ def details(domains: dict) -> None:
 first, _last = theme.first_last(st.session_state.get("user_name"), st.session_state.get("user_email"))
 st.title(f"{first}\u2019s Dashboard")
 state.show_flash()
-data = load_dashboard(uid, pid, state.data_version())
+try:
+    data = load_dashboard(uid, pid, state.data_version())
+except Exception:                                  # last line of defence: never show a raw error page to a visitor
+    logging.getLogger(__name__).exception("Dashboard failed to load for user %s plan %s", uid, pid)
+    st.error("We couldn't load your dashboard just now. Please refresh the page in a moment. "
+             "Your data is safe; if this keeps happening, please let us know.")
+    st.stop()
 overview, result = data["overview"], data["result"]
 
 st.markdown('<div style="height:.4rem"></div>' + theme.avatar(st.session_state.get("user_picture"), first, 170)
@@ -85,6 +93,9 @@ if result is None:
         st.write(f"• {problem['message']}")
     st.page_link("frontend/views/portfolio.py", label="Go to My Portfolio", icon="🧾")
     st.stop()
+
+if not result.get("saved", True):
+    st.caption("Your score was calculated, but we couldn't add it to your score history this time.")
 
 left, right = st.columns([1, 2.6], gap="large")
 with left.container(key="score_left"):
@@ -134,8 +145,14 @@ with st.expander("Details behind each score"):
 history = data["history"]
 if len(history) >= 2:
     st.subheader("Score over time")
-    frame = pd.DataFrame(history)
-    st.line_chart(frame.set_index("created_at")["composite_score"], color=theme.ORANGE)
+    stamps = [h["created_at"] for h in history]                       # oldest first
+    picks = st.select_slider("Time range", options=list(range(len(history))), value=(0, len(history) - 1),
+                             format_func=lambda i: f"#{i + 1} \u00b7 {stamps[i]:%b %d}")
+    shown = history[picks[0]: picks[1] + 1]
+    frame = pd.DataFrame({"created_at": [h["created_at"].isoformat() for h in shown],
+                          "composite_score": [h["composite_score"] for h in shown]})
+    st.altair_chart(charts.score_history_chart(frame), width="stretch", theme=None)
+    st.caption("Dashed lines mark Fair (60), Good (75) and Excellent (90). Drag or scroll on the chart to move through time.")
 
 with st.expander("How this was calculated (assumptions)"):
     for line in result["assumptions"]:

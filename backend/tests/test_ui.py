@@ -359,3 +359,47 @@ def test_sign_out_returns_to_the_landing_page(app_db):
     at = open_app(who=claims(1), page="account")
     press(at, "Sign out")
     assert on_landing(at) and not at.selectbox
+
+
+# ------------------------------------------------------------- dashboard polish and resilience
+def test_dashboard_history_chart_comes_with_a_time_slider(app_db):
+    with database.session_scope() as db:
+        seed_demo(db)
+    at = open_app(who=DEMO, page="dashboard")
+    assert not at.select_slider                                 # a single analysis: no chart yet
+    press(at, "Re-run analysis \u27f3")
+    assert [s.label for s in at.select_slider] == ["Time range"]
+    assert any("Score over time" in s.value for s in at.subheader)
+
+
+def test_an_excellent_score_displays_on_the_dashboard(app_db):
+    from backend.tests.test_grade_and_resilience import make_excellent
+    with database.session_scope() as db:
+        make_excellent(db)
+    at = open_app(who=DEMO, page="dashboard")
+    assert "Excellent" in texts(at) and "/100" in texts(at)
+
+
+def test_dashboard_shows_a_friendly_message_if_loading_fails(app_db, monkeypatch):
+    from backend.app.services import analysis_service as svc
+    with database.session_scope() as db:
+        seed_demo(db)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated database outage")
+    monkeypatch.setattr(svc, "get_overview", boom)
+    at = open_app(who=DEMO, page="dashboard")                    # open_app fails the test on any raw exception
+    assert any("couldn't load your dashboard" in e.value for e in at.error)
+
+
+def test_dashboard_says_so_when_a_score_could_not_be_saved(app_db, monkeypatch):
+    from sqlalchemy.exc import DataError
+    from backend.app.repositories import analysis_repository as snaps
+    with database.session_scope() as db:
+        seed_demo(db)
+
+    def boom(*args, **kwargs):
+        raise DataError("INSERT", {}, Exception("value too long"))
+    monkeypatch.setattr(snaps, "add_snapshot", boom)
+    at = open_app(who=DEMO, page="dashboard")
+    assert any("couldn't add it to your score history" in c.value for c in at.caption) and "/100" in texts(at)

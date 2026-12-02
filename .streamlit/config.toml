@@ -1,0 +1,83 @@
+# SalaryStrat theme. This file IS committed to GitHub (only secrets.toml is private).
+# Fonts are bundled in /static/fonts, so nothing is loaded from Google's servers.
+
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"            # hides the "Deploy" button and developer menu
+showSidebarNavigation = false      # we draw our own sidebar
+
+[theme]
+base = "light"
+primaryColor = "#32ada3"
+backgroundColor = "#e2fffc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111111"
+borderColor = "#8bd5cf"
+showWidgetBorder = true
+baseRadius = "0.9rem"
+buttonRadius = "full"
+font = "DM Sans"
+headingFont = "DM Sans"
+headingFontWeights = [400, 400, 400, 500, 500, 500]
+dataframeHeaderBackgroundColor = "#8bd5cf"
+dataframeBorderColor = "#8bd5cf"
+chartCategoricalColors = ["#32ada3", "#ea9b1b", "#8bd5cf", "#111111"]
+
+[[theme.fontFaces]]
+family = "DM Sans"
+url = "app/static/fonts/DMSans-latin.woff2"
+weight = "100 1000"
+style = "normal"
+unicodeRange = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+
+[[theme.fontFaces]]
+family = "DM Sans"
+url = "app/static/fonts/DMSans-latin-ext.woff2"
+weight = "100 1000"
+style = "normal"
+unicodeRange = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+
+[theme.sidebar]
+backgroundColor = "#8bd5cf"
+secondaryBackgroundColor = "#32ada3"
+textColor = "#111111"
+borderColor = "#32ada3"
+
+# The SAME light palette is defined for the light AND dark slots. Streamlit remembers a visitor's theme choice in
+# their browser and follows the operating system's dark mode; without this, either of those would switch the
+# app to Streamlit's own dark colours (grey text, black boxes). With it, every visitor sees the SalaryStrat look.
+[theme.light]
+primaryColor = "#32ada3"
+backgroundColor = "#e2fffc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111111"
+borderColor = "#8bd5cf"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#8bd5cf"
+dataframeBorderColor = "#8bd5cf"
+chartCategoricalColors = ["#32ada3", "#ea9b1b", "#8bd5cf", "#111111"]
+
+[theme.light.sidebar]
+backgroundColor = "#8bd5cf"
+secondaryBackgroundColor = "#32ada3"
+textColor = "#111111"
+borderColor = "#32ada3"
+
+[theme.dark]
+primaryColor = "#32ada3"
+backgroundColor = "#e2fffc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111111"
+borderColor = "#8bd5cf"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#8bd5cf"
+dataframeBorderColor = "#8bd5cf"
+chartCategoricalColors = ["#32ada3", "#ea9b1b", "#8bd5cf", "#111111"]
+
+[theme.dark.sidebar]
+backgroundColor = "#8bd5cf"
+secondaryBackgroundColor = "#32ada3"
+textColor = "#111111"
+borderColor = "#32ada3"
