@@ -20,6 +20,7 @@ MODELLING CONVENTIONS (also shown to the user as "assumptions" with every analys
      the allocation analysis.
 """
 from backend.app.models.types import RETIREMENT_ACCOUNT_TYPES
+from backend.app.services import income_service
 
 EXPENSE_FIELDS = ("housing", "transportation", "food", "utilities", "insurance", "healthcare",
                   "education", "entertainment", "subscriptions", "other")
@@ -192,6 +193,10 @@ def portfolio_to_engine_payload(portfolio) -> tuple[dict, list[str]]:
         "debts": [{"name": d.name, "balance": _f(d.balance), "apr": _f(d.apr),
                    "minimum_payment": _f(d.minimum_payment)} for d in debts],
     }
+    if portfolio.earners:                       # real earners only; pre-Step-6 totals were typed by the user as take-home
+        estimate = income_service.estimate_note(income_service.household_from_portfolio(portfolio))
+        if estimate:
+            notes.append(estimate)
     return payload, notes
 
 

@@ -6,8 +6,11 @@ from backend.app.models import choices as C
 from backend.app.repositories import portfolio_repository as pr
 from backend.app.repositories import user_repository as users
 from backend.app.repositories.errors import RepositoryError
+from backend.app.services import income_service
+from backend.app.services import salary
 from backend.app.services.portfolio_service import SyncError, SyncResult, sync_holdings, sync_items
 from frontend import state, tables
+from frontend.formatting import money, pct
 from frontend.tables import Col
 
 uid = state.require_user()
@@ -17,6 +20,8 @@ version = state.data_version()
 EMPLOYMENT = dict(C.EMPLOYMENT_CHOICES)
 STABILITY = dict(C.STABILITY_CHOICES)
 RISK = dict(C.RISK_CHOICES)
+HOUSEHOLD = dict(C.HOUSEHOLD_CHOICES)
+PAY_BASIS = dict(C.PAY_BASIS_CHOICES)
 
 CASH_COLS = [
     Col("name", "Account name", "text"),
@@ -127,6 +132,7 @@ with session_scope() as db:
     user = users.get_user(db, uid)
     plan = pr.load_full_portfolio(db, uid, pid)
     income, expenses = plan.income, plan.expenses
+    household = income_service.household_from_portfolio(plan)
     accounts = [(a.id, a.name, a.account_type, a.allocation) for a in plan.investment_accounts]
 
 tabs = st.tabs(["Profile & plan", "Income & expenses", "Cash", "Debts", "Investments", "Insurance", "More"])
@@ -190,15 +196,81 @@ with tabs[0]:
                 save(_delete)
 
 # ------------------------------------------------------------------ income & expenses
+def earner_fields(position: int, earner, who: str, whose: str) -> income_service.EarnerInput:
+    """The inputs for one person. `who` = "You"/"Partner", `whose` = "Your"/"Partner's" (used in the labels)."""
+    tag = f"{position}_{pid}_{version}"
+    pay = st.text_input(f"{whose} pay", value=earner.pay_text if earner else "", key=f"earner_pay_{tag}",
+                        placeholder="e.g. 85k, $42.50/hr, 3,500 biweekly",
+                        help="Type it however you think of it: 85000, 85k, $42.50/hr, 3,500 biweekly, 7,083 a month. "
+                             "Before tax, not including a bonus.")
+    bases = list(PAY_BASIS)
+    basis = st.selectbox("If I don't type a unit, my pay is" if position == 1 else "If no unit is typed, their pay is",
+                         bases, format_func=PAY_BASIS.get, key=f"earner_basis_{tag}",
+                         index=bases.index(earner.pay_basis) if earner and earner.pay_basis in bases else 0)
+    bonus = st.number_input(f"{whose} annual bonus (gross)", min_value=0.0, step=500.0,
+                            value=float(earner.annual_bonus) if earner else 0.0, key=f"earner_bonus_{tag}")
+    take_home = st.number_input(f"{whose} take-home per month (0 = estimate it for me)", min_value=0.0, step=100.0,
+                                value=float(earner.take_home_input or 0.0) if earner else 0.0, key=f"earner_net_{tag}",
+                                help="What actually lands in the bank each month after tax and payroll deductions. "
+                                     "Leave at 0 and we'll estimate it from the pay above.")
+    with st.expander("Paid by the hour? Set the schedule"):
+        hours = st.number_input("Hours per week", min_value=1.0, max_value=100.0, step=1.0,
+                                value=float(earner.hours_per_week) if earner else salary.DEFAULT_HOURS_PER_WEEK,
+                                key=f"earner_hours_{tag}")
+        weeks = st.number_input("Weeks worked per year", min_value=1.0, max_value=52.0, step=1.0,
+                                value=float(earner.weeks_per_year) if earner else salary.DEFAULT_WEEKS_PER_YEAR,
+                                key=f"earner_weeks_{tag}", help="52 if you work all year; fewer if you take unpaid time off.")
+    label = ""
+    if position == 2:                      # last, so both people's fields line up row for row
+        label = st.text_input("Partner's name (optional)", value=earner.label if earner else "", key=f"earner_label_{tag}",
+                              help="Shown instead of 'Partner' in the summary below.")
+    return income_service.EarnerInput(pay_text=pay, default_basis=basis, label=label, hours_per_week=hours,
+                                      weeks_per_year=weeks, annual_bonus=bonus, take_home_monthly=take_home or None)
+
+
+def income_summary(h: income_service.HouseholdIncome) -> None:
+    """What the app understood from the saved pay, so people can check it at a glance."""
+    if not h.earners:
+        return
+    st.markdown("**What we understood**" + ("  \n*(from your earlier entries)*" if h.from_legacy_totals else ""))
+    cols = st.columns(len(h.earners) + (1 if len(h.earners) > 1 else 0))
+    for col, e in zip(cols, h.earners):
+        with col:
+            st.caption(e.display_name)
+            st.metric("Gross per year", money(e.annual_gross_with_bonus), help="Base pay plus bonus, before tax.")
+            st.metric("Take-home per month", money(e.take_home_monthly) + (" (est.)" if e.take_home_estimated else ""))
+    if len(h.earners) > 1:
+        with cols[-1]:
+            st.caption("Household")
+            st.metric("Gross per year", money(h.annual_gross))
+            st.metric("Take-home per month", money(h.monthly_take_home))
+        low = min(h.earners, key=lambda e: e.annual_gross_with_bonus)
+        st.caption(f"{low.display_name} brings in {pct(h.share(low), 0)} of the household's gross income.")
+    if h.uses_estimate:
+        st.caption("Take-home marked (est.) is estimated from pay using average tax rates. Enter your real take-home "
+                   "pay for a more accurate score.")
+
+
 with tabs[1]:
+    st.subheader("Household income")
+    htype = st.radio("Who earns income in this plan?", list(HOUSEHOLD), format_func=HOUSEHOLD.get, horizontal=True,
+                     index=list(HOUSEHOLD).index(household.household_type if household.household_type in HOUSEHOLD else "single"),
+                     key=f"household_type_{pid}_{version}")
     with st.form(f"income_{pid}_{version}"):
-        st.subheader("Monthly income")
-        c1, c2 = st.columns(2)
-        gross = c1.number_input("Gross monthly income (before tax)", min_value=0.0, step=100.0, value=float(income.gross_monthly_income))
-        net = c2.number_input("Take-home monthly income (after tax and payroll deductions)", min_value=0.0, step=100.0,
-                              value=float(income.net_monthly_income))
-        other = c1.number_input("Other monthly income (take-home)", min_value=0.0, step=50.0, value=float(income.other_monthly_income))
-        bonus = c2.number_input("Annual bonus (gross)", min_value=0.0, step=500.0, value=float(income.annual_bonus))
+        by_pos = {e.position: e for e in household.earners}
+        if htype == "dual":
+            left, right = st.columns(2)
+            with left:
+                st.markdown("**You**")
+                inputs = [earner_fields(1, by_pos.get(1), "You", "Your")]
+            with right:
+                st.markdown("**Your partner**")
+                inputs.append(earner_fields(2, by_pos.get(2), "Partner", "Partner's"))
+        else:
+            inputs = [earner_fields(1, by_pos.get(1), "You", "Your")]
+        other = st.number_input("Other monthly income (take-home)", min_value=0.0, step=50.0,
+                                value=float(income.other_monthly_income), key=f"other_income_{pid}_{version}",
+                                help="Rental income, side gigs, child support, a pension: anything regular that isn't one of the jobs above.")
 
         st.subheader("Monthly expenses")
         st.caption("Do NOT include loan or credit-card payments here: enter those on the Debts tab and they are added "
@@ -218,11 +290,12 @@ with tabs[1]:
         income_saved = st.form_submit_button("Save income & expenses", type="primary")
     if income_saved:
         def _save_money(db):
-            pr.upsert_income(db, uid, pid, gross_monthly_income=gross, net_monthly_income=net,
-                             other_monthly_income=other, annual_bonus=bonus)
+            result = income_service.save_household(db, uid, pid, household_type=htype, earners=inputs,
+                                                   other_monthly_income=other)
             pr.upsert_expenses(db, uid, pid, essential_monthly=essential or None, **fields)
-            return "Saved."
+            return result
         save(_save_money)
+    income_summary(household)
 
 # ------------------------------------------------------------------------------ cash
 with tabs[2]:

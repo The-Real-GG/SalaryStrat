@@ -16,7 +16,7 @@ from backend.app.models import types as T
 from backend.app.repositories.errors import ValidationError
 
 # Columns nobody may set through the repositories (identity, ownership, timestamps).
-PROTECTED = {"id", "user_id", "portfolio_id", "investment_account_id", "created_at", "updated_at",
+PROTECTED = {"id", "user_id", "portfolio_id", "investment_account_id", "position", "created_at", "updated_at",
              "last_login_at", "auth_provider", "auth_sub", "ytd_year"}
 
 # (table, column) -> allowed values
@@ -31,6 +31,8 @@ ENUMS = {
     ("insurance_policies", "insurance_type"): T.INSURANCE_TYPES,
     ("insurance_policies", "premium_frequency"): T.PREMIUM_FREQUENCIES,
     ("roth_ira_accounts", "ira_type"): T.IRA_TYPES,
+    ("income_earners", "pay_basis"): T.PAY_BASES,
+    ("income", "household_type"): T.HOUSEHOLD_TYPES,
 }
 
 # (table, column) -> (min, max) inclusive. Mirrors / tightens the database CHECK constraints.
@@ -44,6 +46,8 @@ RANGES = {
     ("investment_accounts", "employer_match_rate"): (0, 5),
     ("investment_accounts", "employer_match_cap"): (0, 1),
     ("debts", "remaining_term_months"): (0, 1200),
+    ("income_earners", "hours_per_week"): (1, 100),
+    ("income_earners", "weeks_per_year"): (1, 52),
 }
 
 # Upper-case enum values are normalised so "401k" and "401K" both work.

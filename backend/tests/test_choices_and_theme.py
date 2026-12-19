@@ -16,7 +16,8 @@ def test_each_choice_list_is_well_formed(name):
     values = [v for v, _ in ALL_LISTS[name]]
     assert len(values) == len(set(values)), "duplicate stored values"
     assert all(label.strip() for _, label in ALL_LISTS[name])
-    if name not in ("HOLDING_CHOICES", "STABILITY_CHOICES", "RISK_CHOICES", "EMPLOYMENT_CHOICES", "PREMIUM_FREQUENCY_CHOICES"):
+    if name not in ("HOLDING_CHOICES", "STABILITY_CHOICES", "RISK_CHOICES", "EMPLOYMENT_CHOICES", "PREMIUM_FREQUENCY_CHOICES",
+                    "PAY_BASIS_CHOICES", "HOUSEHOLD_CHOICES"):
         assert "other" in values or "OTHER" in values, "every open-ended list needs an Other"
 
 

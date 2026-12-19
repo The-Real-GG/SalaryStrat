@@ -12,6 +12,7 @@ from backend.app.configuration.database import session_scope
 from backend.app.repositories import portfolio_repository as pr
 from backend.app.repositories import roth_ira_repository as iras
 from backend.app.repositories import user_repository as users
+from backend.app.services import income_service
 
 DEMO_SUB = "demo-seed-user"
 DEMO_EMAIL = "demo@salarystrat.example"
@@ -31,8 +32,9 @@ def seed_demo(db) -> tuple[int, int]:
     p = pr.create_portfolio(db, user.id, name="Demo Plan", employment_status="employed",
                             job_stability="high", risk_tolerance="moderate", dependents=1,
                             target_retirement_age=65)      # emergency target left on automatic
-    pr.upsert_income(db, user.id, p.id, gross_monthly_income=7500, net_monthly_income=5600,
-                     other_monthly_income=200, annual_bonus=5000)
+    income_service.save_household(
+        db, user.id, p.id, household_type="single", other_monthly_income=200,
+        earners=[income_service.EarnerInput(pay_text="7500 a month", annual_bonus=5000, take_home_monthly=5600)])
     pr.upsert_expenses(db, user.id, p.id, housing=650, transportation=450, food=650, utilities=220,
                        insurance=300, healthcare=150, education=0, entertainment=250,
                        subscriptions=60, other=200)

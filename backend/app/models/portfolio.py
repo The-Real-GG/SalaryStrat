@@ -5,7 +5,7 @@ is a straight mapping.
 """
 from datetime import date, datetime
 
-from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, false
+from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.configuration.database import Base
@@ -45,6 +45,7 @@ class Portfolio(Base):
 
     user = relationship("User", back_populates="portfolios")
     income = relationship("Income", uselist=False, back_populates="portfolio", **CASCADE)
+    earners = relationship("IncomeEarner", back_populates="portfolio", order_by="IncomeEarner.position", **CASCADE)
     expenses = relationship("Expenses", uselist=False, back_populates="portfolio", **CASCADE)
     cash_accounts = relationship("CashAccount", back_populates="portfolio", **CASCADE)
     debts = relationship("Debt", back_populates="portfolio", **CASCADE)
@@ -58,17 +59,52 @@ class Portfolio(Base):
 
 
 class Income(Base):
+    """Household income totals. This is what the financial engine reads.
+
+    Since Step 6 these totals are DERIVED from the household's `IncomeEarner` rows (see
+    services/income_service.py) and rewritten every time the earners change; `other_monthly_income`
+    is the one household-level figure entered directly. For data saved before Step 6, the totals are
+    all there is, and the service builds the first earner from them on demand.
+    """
     __tablename__ = "income"
     __table_args__ = (
         CheckConstraint("gross_monthly_income >= 0 AND net_monthly_income >= 0 "
                         "AND other_monthly_income >= 0 AND annual_bonus >= 0", name="nonneg"),
+        CheckConstraint("household_type IN ('single','dual')", name="household_type_valid"),
     )
     portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
     gross_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     net_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     other_monthly_income: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     annual_bonus: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    household_type: Mapped[str] = mapped_column(String(8), nullable=False, default="single", server_default="single")
     portfolio = relationship("Portfolio", back_populates="income")
+
+
+class IncomeEarner(Base):
+    """One person's job. Position 1 is the plan owner, position 2 is an optional partner."""
+    __tablename__ = "income_earners"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "position", name="uq_income_earners_portfolio_position"),
+        CheckConstraint("position IN (1,2)", name="position_valid"),
+        CheckConstraint("pay_amount >= 0 AND annual_bonus >= 0 AND (take_home_monthly IS NULL OR take_home_monthly >= 0)",
+                        name="nonneg"),
+        CheckConstraint("pay_basis IN ('year','month','semimonthly','biweekly','week','hour')", name="pay_basis_valid"),
+        CheckConstraint("hours_per_week > 0 AND hours_per_week <= 100 AND weeks_per_year > 0 AND weeks_per_year <= 52",
+                        name="schedule_valid"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    label: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    pay_amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)       # per `pay_basis`
+    pay_basis: Mapped[str] = mapped_column(String(16), nullable=False, default="year")
+    hours_per_week: Mapped[float] = mapped_column(Rate, nullable=False, default=40, server_default="40")
+    weeks_per_year: Mapped[float] = mapped_column(Rate, nullable=False, default=52, server_default="52")
+    annual_bonus: Mapped[float] = mapped_column(Money, nullable=False, default=0)
+    # NULL = "estimate it for me" (until Step 8 adds real tax tables); a number is the person's real take-home.
+    take_home_monthly: Mapped[float | None] = mapped_column(Money, nullable=True)
+    portfolio = relationship("Portfolio", back_populates="earners")
 
 
 class Expenses(Base):

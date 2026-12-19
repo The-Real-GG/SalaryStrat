@@ -29,6 +29,7 @@ def export_user_data(db: Session, user_id: int) -> dict:
         plan = _row(full)
         plan.update(
             income=_row(full.income) if full.income else None,
+            income_earners=[_row(x) for x in full.earners],
             expenses=_row(full.expenses) if full.expenses else None,
             cash_accounts=[_row(x) for x in full.cash_accounts],
             debts=[_row(x) for x in full.debts],

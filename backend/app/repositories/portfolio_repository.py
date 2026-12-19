@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.models.portfolio import (Asset, CashAccount, Debt, Expenses, Goal, Income,
-                                          InsurancePolicy, InvestmentAccount, InvestmentHolding,
+                                          IncomeEarner, InsurancePolicy, InvestmentAccount, InvestmentHolding,
                                           Portfolio, PreTaxContribution)
 from backend.app.repositories.errors import NotFoundError, ValidationError
 from backend.app.repositories.validation import clean_fields
@@ -77,7 +77,7 @@ def load_full_portfolio(db: Session, user_id: int, portfolio_id: int) -> Portfol
     p = db.scalar(
         select(Portfolio)
         .where(Portfolio.id == portfolio_id, Portfolio.user_id == user_id)
-        .options(selectinload(Portfolio.income), selectinload(Portfolio.expenses),
+        .options(selectinload(Portfolio.income), selectinload(Portfolio.earners), selectinload(Portfolio.expenses),
                  selectinload(Portfolio.cash_accounts), selectinload(Portfolio.debts),
                  selectinload(Portfolio.investment_accounts).selectinload(InvestmentAccount.holdings),
                  selectinload(Portfolio.pre_tax_contributions), selectinload(Portfolio.insurance_policies),
@@ -106,6 +106,45 @@ def _upsert_one(db: Session, user_id: int, portfolio_id: int, model, fields: dic
 
 def upsert_income(db: Session, user_id: int, portfolio_id: int, /, **fields) -> Income:
     return _upsert_one(db, user_id, portfolio_id, Income, fields)
+
+
+# ------------------------------------------------------------------------------ earners
+MAX_EARNERS = 2
+
+
+def list_earners(db: Session, user_id: int, portfolio_id: int) -> list[IncomeEarner]:
+    get_portfolio(db, user_id, portfolio_id)
+    return list(db.scalars(select(IncomeEarner).where(IncomeEarner.portfolio_id == portfolio_id)
+                           .order_by(IncomeEarner.position)))
+
+
+def upsert_earner(db: Session, user_id: int, portfolio_id: int, position: int, /, **fields) -> IncomeEarner:
+    """Create or update the earner at `position` (1 = plan owner, 2 = partner)."""
+    if isinstance(position, bool) or position not in range(1, MAX_EARNERS + 1):
+        raise ValidationError(f"An earner's position must be 1 or {MAX_EARNERS}.")
+    get_portfolio(db, user_id, portfolio_id)
+    cleaned = clean_fields(IncomeEarner, fields)
+    row = db.scalar(select(IncomeEarner).where(IncomeEarner.portfolio_id == portfolio_id,
+                                               IncomeEarner.position == position))
+    if row is None:
+        row = IncomeEarner(portfolio_id=portfolio_id, position=position, **cleaned)
+        db.add(row)
+    else:
+        for key, value in cleaned.items():
+            setattr(row, key, value)
+    db.flush()
+    return row
+
+
+def delete_earner(db: Session, user_id: int, portfolio_id: int, position: int) -> bool:
+    get_portfolio(db, user_id, portfolio_id)
+    row = db.scalar(select(IncomeEarner).where(IncomeEarner.portfolio_id == portfolio_id,
+                                               IncomeEarner.position == position))
+    if row is None:
+        return False
+    db.delete(row)
+    db.flush()
+    return True
 
 
 def upsert_expenses(db: Session, user_id: int, portfolio_id: int, /, **fields) -> Expenses:

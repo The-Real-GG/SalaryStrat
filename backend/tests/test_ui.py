@@ -202,8 +202,8 @@ def test_new_user_can_enter_data_and_get_a_score(app_db):
     press(at, "Save profile & plan")
     assert "Saved." in texts(at)
 
-    pick(at.number_input, "Gross monthly income (before tax)").set_value(6000)
-    pick(at.number_input, "Take-home monthly income (after tax and payroll deductions)").set_value(4500)
+    pick(at.text_input, "Your pay").set_value("6000 a month")
+    pick(at.number_input, "Your take-home per month (0 = estimate it for me)").set_value(4500)
     pick(at.number_input, "Housing (rent, or property tax / HOA / maintenance)").set_value(1200)
     pick(at.number_input, "Food").set_value(500)
     press(at, "Save income & expenses")
@@ -403,3 +403,87 @@ def test_dashboard_says_so_when_a_score_could_not_be_saved(app_db, monkeypatch):
     monkeypatch.setattr(snaps, "add_snapshot", boom)
     at = open_app(who=DEMO, page="dashboard")
     assert any("couldn't add it to your score history" in c.value for c in at.caption) and "/100" in texts(at)
+
+# ------------------------------------------------------------- single and dual incomes (Step 6)
+def _plan_for(email):
+    with database.session_scope() as db:
+        user = db.query(User).filter_by(email=email).one()
+        return pr.load_full_portfolio(db, user.id, pr.list_portfolios(db, user.id)[0].id)
+
+
+def test_pay_can_be_typed_any_way_and_is_understood(app_db):
+    at = open_app(who=claims(1), page="portfolio")
+    pick(at.text_input, "Your pay").set_value("$42.50/hr")
+    pick(at.number_input, "Housing (rent, or property tax / HOA / maintenance)").set_value(1200)
+    press(at, "Save income & expenses")
+    assert "Saved." in texts(at)
+    plan = _plan_for("ui1@example.com")
+    assert plan.earners[0].pay_basis == "hour" and plan.earners[0].pay_amount == 42.5
+    assert plan.income.gross_monthly_income == pytest.approx(42.5 * 2080 / 12, abs=0.01)
+    assert plan.income.household_type == "single"
+    page = texts(at)
+    assert "What we understood" in page and "(est.)" in page            # take-home was left at 0, so it was estimated
+    assert pick(at.text_input, "Your pay").value == "$42.50 per hour"      # shown back in a form it can read again
+
+
+def test_a_pay_the_app_cannot_read_gets_a_friendly_error_and_saves_nothing(app_db):
+    at = open_app(who=claims(1), page="portfolio")
+    pick(at.text_input, "Your pay").set_value("85-95k")
+    press(at, "Save income & expenses")
+    assert "single amount" in texts(at) or "range" in texts(at)
+    assert _plan_for("ui1@example.com").earners == []
+
+
+def test_two_incomes_can_be_entered_and_combined(app_db):
+    at = open_app(who=claims(1), page="portfolio")
+    assert "Partner's pay" not in [w.label for w in at.text_input]
+    pick(at.radio, "Who earns income in this plan?").set_value("dual").run()
+    assert not at.exception
+    pick(at.text_input, "Your pay").set_value("85k")
+    pick(at.number_input, "Your take-home per month (0 = estimate it for me)").set_value(5200)
+    pick(at.text_input, "Partner's name (optional)").set_value("Jordan")
+    pick(at.text_input, "Partner's pay").set_value("3,000 biweekly")
+    pick(at.number_input, "Partner's take-home per month (0 = estimate it for me)").set_value(5000)
+    pick(at.number_input, "Housing (rent, or property tax / HOA / maintenance)").set_value(1800)
+    press(at, "Save income & expenses")
+    assert "Saved." in texts(at)
+    plan = _plan_for("ui1@example.com")
+    assert [e.position for e in plan.earners] == [1, 2] and plan.earners[1].label == "Jordan"
+    assert plan.income.household_type == "dual" and plan.income.net_monthly_income == 10200
+    assert plan.income.gross_monthly_income == pytest.approx((85000 + 78000) / 12, abs=0.01)
+    page = texts(at)
+    assert "Household" in page and "Jordan" in page and "of the household's gross income" in page
+    assert pick(at.radio, "Who earns income in this plan?").value == "dual"      # still two incomes after the save
+
+
+def test_going_back_to_one_income_forgets_the_partner(app_db):
+    at = open_app(who=claims(1), page="portfolio")
+    pick(at.radio, "Who earns income in this plan?").set_value("dual").run()
+    pick(at.text_input, "Your pay").set_value("85k")
+    pick(at.text_input, "Partner's pay").set_value("60k")
+    press(at, "Save income & expenses")
+    assert len(_plan_for("ui1@example.com").earners) == 2
+    pick(at.radio, "Who earns income in this plan?").set_value("single").run()
+    assert "Partner's pay" not in [w.label for w in at.text_input]
+    press(at, "Save income & expenses")
+    plan = _plan_for("ui1@example.com")
+    assert len(plan.earners) == 1 and plan.income.household_type == "single"
+    assert plan.income.gross_monthly_income == pytest.approx(85000 / 12, abs=0.01)
+
+
+def test_dual_income_needs_both_pays(app_db):
+    at = open_app(who=claims(1), page="portfolio")
+    pick(at.radio, "Who earns income in this plan?").set_value("dual").run()
+    pick(at.text_input, "Your pay").set_value("85k")
+    press(at, "Save income & expenses")
+    assert "Partner: enter a pay amount" in texts(at)
+    assert _plan_for("ui1@example.com").earners == []
+
+
+def test_the_demo_profile_shows_its_income_on_the_page(app_db):
+    with database.session_scope() as db:
+        seed_demo(db)
+    at = open_app(who=DEMO, page="portfolio")
+    assert pick(at.text_input, "Your pay").value == "$7,500 per month"
+    assert pick(at.number_input, "Your take-home per month (0 = estimate it for me)").value == 5600
+    assert "$95,000" in [m.value for m in at.metric]                              # 7,500 x 12 + 5,000 bonus

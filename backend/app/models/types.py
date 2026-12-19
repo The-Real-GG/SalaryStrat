@@ -24,3 +24,7 @@ INSURANCE_TYPES = C.values(C.INSURANCE_CHOICES)
 PREMIUM_FREQUENCIES = C.values(C.PREMIUM_FREQUENCY_CHOICES)
 IRA_TYPES = {"roth", "traditional"}
 AUTH_PROVIDERS = {"google"}
+from backend.app.services import salary as _salary   # noqa: E402  (single source of truth for pay bases)
+
+PAY_BASES = set(_salary.BASES)
+HOUSEHOLD_TYPES = C.values(C.HOUSEHOLD_CHOICES)

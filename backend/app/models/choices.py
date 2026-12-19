@@ -66,6 +66,10 @@ EMPLOYMENT_CHOICES = [("employed", "Employed"), ("self_employed", "Self-employed
 STABILITY_CHOICES = [("high", "Stable (steady salaried income)"), ("medium", "Variable (commission, seasonal or contract)"),
                      ("low", "Unstable (freelance or irregular)")]
 RISK_CHOICES = [("conservative", "Conservative"), ("moderate", "Moderate"), ("aggressive", "Aggressive")]
+# How a paycheck amount is quoted (Step 6). The same basis keys are understood by services/salary.py.
+PAY_BASIS_CHOICES = [("year", "per year"), ("month", "per month"), ("semimonthly", "twice a month"),
+                     ("biweekly", "every 2 weeks"), ("week", "per week"), ("hour", "per hour")]
+HOUSEHOLD_CHOICES = [("single", "Just me (one income)"), ("dual", "Me and a partner (two incomes)")]
 
 
 def values(choices) -> set:
