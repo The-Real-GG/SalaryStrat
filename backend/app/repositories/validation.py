@@ -33,6 +33,12 @@ ENUMS = {
     ("roth_ira_accounts", "ira_type"): T.IRA_TYPES,
     ("income_earners", "pay_basis"): T.PAY_BASES,
     ("income", "household_type"): T.HOUSEHOLD_TYPES,
+    ("expense_items", "category"): T.EXPENSE_CATEGORIES,
+    ("expense_items", "bucket"): T.BUDGET_BUCKETS,
+    ("expense_items", "kind"): T.EXPENSE_KINDS,
+    ("expense_items", "frequency"): T.EXPENSE_FREQUENCIES,
+    ("tax_profiles", "hsa_coverage"): T.HSA_COVERAGES,
+    ("resource_links", "category"): T.LINK_CATEGORIES,
 }
 
 # (table, column) -> (min, max) inclusive. Mirrors / tightens the database CHECK constraints.
@@ -48,6 +54,17 @@ RANGES = {
     ("debts", "remaining_term_months"): (0, 1200),
     ("income_earners", "hours_per_week"): (1, 100),
     ("income_earners", "weeks_per_year"): (1, 52),
+    ("expenses", "target_needs_pct"): (0, 1),
+    ("expenses", "target_wants_pct"): (0, 1),
+    ("expenses", "target_savings_pct"): (0, 1),
+    ("tax_profiles", "state_tax_rate"): (0, 0.2),
+    ("tax_profiles", "match_cap_1"): (0, 1),
+    ("tax_profiles", "match_cap_2"): (0, 1),
+    ("tax_profiles", "match_rate_1"): (0, 5),
+    ("tax_profiles", "match_rate_2"): (0, 5),
+    ("tax_profiles", "age_1"): (14, 120),
+    ("tax_profiles", "age_2"): (14, 120),
+    ("tax_profiles", "tax_year"): (2000, 2100),
 }
 
 # Upper-case enum values are normalised so "401k" and "401K" both work.

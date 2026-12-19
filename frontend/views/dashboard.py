@@ -6,6 +6,7 @@ import streamlit as st
 
 from backend.app.configuration.database import session_scope
 from backend.app.services import analysis_service as svc
+from backend.app.services import budget_service
 from backend.app.services.errors import IncompleteProfileError
 from frontend import charts, state, theme
 from frontend.formatting import CATEGORY_LABELS, PRIORITY_LABELS, money, months, pct, score_badge
@@ -25,12 +26,13 @@ def load_dashboard(user_id: int, portfolio_id: int, version: int) -> dict:
     """
     with session_scope() as db:
         overview = svc.get_overview(db, user_id, portfolio_id)
+        budget = budget_service.get_budget(db, user_id, portfolio_id).to_dict()
         try:
             result = svc.run_analysis(db, user_id, portfolio_id)
         except IncompleteProfileError as exc:
-            return {"overview": overview, "problems": exc.problems, "result": None, "history": []}
+            return {"overview": overview, "problems": exc.problems, "result": None, "history": [], "budget": budget}
         history = svc.get_score_history(db, user_id, portfolio_id)
-    return {"overview": overview, "problems": [], "result": result.to_dict(), "history": history}
+    return {"overview": overview, "problems": [], "result": result.to_dict(), "history": history, "budget": budget}
 
 
 def details(domains: dict) -> None:
@@ -121,6 +123,17 @@ with right.container(key="score_right"):
         else:
             rows.append(theme.bar(0, label, f"not scored: {result['unscored'].get(key, 'not enough data')}", empty=True))
     st.markdown("".join(rows), unsafe_allow_html=True)
+
+budget = data["budget"]
+if budget["has_income"] and budget["has_items"]:
+    st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
+    st.subheader("Where your money goes")
+    st.markdown("".join(
+        theme.bar(min((b["share"] or 0) * 100, 100), b["label"],
+                  f"{money(b['amount'])} \u00b7 {pct(b['share'], 0)} of take-home \u00b7 target {pct(b['target_share'], 0)}")
+        for b in budget["buckets"]), unsafe_allow_html=True)
+    st.caption(budget["observations"][0] if budget["observations"] else "")
+    st.caption("Edit your spending and targets on My Portfolio \u2192 Budget.")
 
 st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
 st.subheader("Your action plan")

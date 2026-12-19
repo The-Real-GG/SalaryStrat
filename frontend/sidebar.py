@@ -3,7 +3,7 @@ import streamlit as st
 
 from frontend import theme
 
-NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"),
+NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"), ("cascade", "Next Dollar"),
        ("ira", "IRA Tracker"), ("account", "Account")]
 
 

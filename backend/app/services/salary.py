@@ -13,6 +13,9 @@ Conventions
 import re
 from dataclasses import dataclass, field
 
+from backend.app.financial_engine import tax
+from backend.app.financial_engine import tax_data as D
+
 DEFAULT_HOURS_PER_WEEK = 40.0
 DEFAULT_WEEKS_PER_YEAR = 52.0
 MAX_ANNUAL_GROSS = 50_000_000.0
@@ -137,23 +140,22 @@ def format_pay(amount: float, basis: str) -> str:
 
 
 # ------------------------------------------------------------------------ take-home estimate
-# (annual gross, all-in effective rate: federal + Social Security/Medicare + an average state). A rough guide
-# for people who don't know their take-home pay; Step 8 replaces it with real federal and state tax tables.
-_EFFECTIVE_RATE_POINTS = [(0, 0.08), (25_000, 0.13), (50_000, 0.20), (75_000, 0.235), (100_000, 0.26),
-                          (150_000, 0.30), (250_000, 0.34), (500_000, 0.38), (1_000_000, 0.40)]
-
-
-def estimated_tax_rate(annual_gross: float) -> float:
-    pts = _EFFECTIVE_RATE_POINTS
-    if annual_gross <= pts[0][0]:
-        return pts[0][1]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        if annual_gross <= x1:
-            return y0 + (y1 - y0) * (annual_gross - x0) / (x1 - x0)
-    return pts[-1][1]
-
-
-def estimate_take_home_monthly(annual_base_gross: float) -> float:
-    """Rough monthly take-home from base pay. Always label the result as an estimate."""
+# Step 8: real federal brackets, the standard deduction and payroll taxes for the chosen tax year
+# (financial_engine/tax.py + tax_data.py, with source links). Still an ESTIMATE: no itemised deductions,
+# credits, local taxes or pre-tax benefits, and state tax is one flat rate the person types in.
+def estimate_take_home_monthly(annual_base_gross: float, year: int | None = None, status: str = "single",
+                               state_rate: float = 0.0) -> float:
+    """Monthly take-home from base pay for ONE earner. Always label the result as an estimate."""
     gross = max(float(annual_base_gross), 0.0)
-    return round(gross * (1 - estimated_tax_rate(gross)) / 12, 2)
+    if gross == 0:
+        return 0.0
+    return tax.estimate_take_home([gross], tax.choose_year(year).year, status, state_rate).take_home_monthly[0]
+
+
+def estimated_tax_rate(annual_gross: float, year: int | None = None, status: str = "single",
+                       state_rate: float = 0.0) -> float:
+    """Share of gross that goes to tax (federal + payroll + the state rate) at that income."""
+    gross = max(float(annual_gross), 0.0)
+    if gross == 0:
+        return D.SOCIAL_SECURITY_RATE + D.MEDICARE_RATE
+    return round(tax.estimate_take_home([gross], tax.choose_year(year).year, status, state_rate).effective_rate, 4)

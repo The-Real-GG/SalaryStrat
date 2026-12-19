@@ -89,9 +89,16 @@ def test_take_home_estimate_is_sensible():
     assert S.estimate_take_home_monthly(0) == 0
     previous = 0
     for gross in (20_000, 40_000, 60_000, 90_000, 140_000, 250_000, 600_000, 5_000_000):
-        net = S.estimate_take_home_monthly(gross)
+        net = S.estimate_take_home_monthly(gross, 2026)
         assert previous < net < gross / 12, gross                       # always rises, always below gross
         previous = net
-    rates = [S.estimated_tax_rate(g) for g in range(0, 2_000_000, 5_000)]
-    assert rates == sorted(rates) and 0.05 <= rates[0] and rates[-1] <= 0.40
-    assert S.estimate_take_home_monthly(60_000) == pytest.approx(60_000 * (1 - 0.2 - (0.235 - 0.2) * 10 / 25) / 12, abs=1)
+    rates = [S.estimated_tax_rate(g, 2026) for g in range(0, 2_000_000, 5_000)]
+    assert rates == sorted(rates) and 0.05 <= rates[0] and rates[-1] <= 0.45
+
+
+def test_take_home_estimate_matches_hand_worked_2026_numbers():
+    # $60,000 single, 2026: taxable 60,000 - 16,100 = 43,900 -> 10% of 12,400 + 12% of 31,500 = 1,240 + 3,780 = 5,020
+    # payroll 7.65% = 4,590  ->  net 50,390 -> 4,199.17 a month
+    assert S.estimate_take_home_monthly(60_000, 2026) == pytest.approx(4199.17, abs=0.01)
+    # a flat 5% state rate on 60,000 takes 3,000 more
+    assert S.estimate_take_home_monthly(60_000, 2026, state_rate=0.05) == pytest.approx(4199.17 - 250, abs=0.01)

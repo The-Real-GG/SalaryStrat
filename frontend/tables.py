@@ -110,7 +110,7 @@ def editor(items, cols: list[Col], *, key: str) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------ add form
-def add_form(cols: list[Col], *, key: str, title: str) -> dict | None:
+def add_form(cols: list[Col], *, key: str, title: str, button: str = "Add") -> dict | None:
     """A form to add one new row; returns the values (database units) when submitted, else None."""
     with st.expander(f"\u2795 {title}"):
         with st.form(key, clear_on_submit=True):
@@ -134,5 +134,5 @@ def add_form(cols: list[Col], *, key: str, title: str) -> dict | None:
                     values[c.name] = box.checkbox(c.label, value=bool(c.default), help=c.help, key=wkey)
                 elif c.kind == "date":
                     values[c.name] = box.date_input(c.label, value=None, help=c.help, key=wkey)
-            submitted = st.form_submit_button("Add", type="primary")
+            submitted = st.form_submit_button(button, type="primary")
     return {k: v for k, v in values.items() if v is not None} if submitted else None

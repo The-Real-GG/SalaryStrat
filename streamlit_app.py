@@ -41,6 +41,7 @@ home = st.Page("frontend/views/home.py", title="Home", icon="🏠", default=True
 pages = {
     "dashboard": st.Page("frontend/views/dashboard.py", title="Dashboard", icon="📊"),
     "portfolio": st.Page("frontend/views/portfolio.py", title="My Portfolio", icon="🧾"),
+    "cascade": st.Page("frontend/views/cascade.py", title="Next Dollar", icon="🪜"),
     "ira": st.Page("frontend/views/roth_ira.py", title="IRA Tracker", icon="🏦"),
     "account": st.Page("frontend/views/account.py", title="Account", icon="⚙️"),
 }

@@ -8,7 +8,7 @@ A row owned by someone else behaves exactly like a row that doesn't exist.
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from backend.app.models.portfolio import (Asset, CashAccount, Debt, Expenses, Goal, Income,
+from backend.app.models.portfolio import (Asset, CashAccount, Debt, ExpenseItem, Expenses, Goal, Income,
                                           IncomeEarner, InsurancePolicy, InvestmentAccount, InvestmentHolding,
                                           Portfolio, PreTaxContribution)
 from backend.app.repositories.errors import NotFoundError, ValidationError
@@ -24,6 +24,7 @@ ITEM_MODELS = {
     "investment_account": InvestmentAccount,
     "pre_tax_contribution": PreTaxContribution,
     "insurance_policy": InsurancePolicy,
+    "expense_item": ExpenseItem,
     "asset": Asset,
     "goal": Goal,
 }
@@ -78,6 +79,7 @@ def load_full_portfolio(db: Session, user_id: int, portfolio_id: int) -> Portfol
         select(Portfolio)
         .where(Portfolio.id == portfolio_id, Portfolio.user_id == user_id)
         .options(selectinload(Portfolio.income), selectinload(Portfolio.earners), selectinload(Portfolio.expenses),
+                 selectinload(Portfolio.expense_items), selectinload(Portfolio.tax_profile),
                  selectinload(Portfolio.cash_accounts), selectinload(Portfolio.debts),
                  selectinload(Portfolio.investment_accounts).selectinload(InvestmentAccount.holdings),
                  selectinload(Portfolio.pre_tax_contributions), selectinload(Portfolio.insurance_policies),
@@ -106,6 +108,11 @@ def _upsert_one(db: Session, user_id: int, portfolio_id: int, model, fields: dic
 
 def upsert_income(db: Session, user_id: int, portfolio_id: int, /, **fields) -> Income:
     return _upsert_one(db, user_id, portfolio_id, Income, fields)
+
+
+def upsert_tax_profile(db: Session, user_id: int, portfolio_id: int, /, **fields):
+    from backend.app.models.portfolio import TaxProfile
+    return _upsert_one(db, user_id, portfolio_id, TaxProfile, fields)
 
 
 # ------------------------------------------------------------------------------ earners

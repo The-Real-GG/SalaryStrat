@@ -10,8 +10,9 @@ MODELLING CONVENTIONS (also shown to the user as "assumptions" with every analys
      on top, matching FinancialPortfolio.monthly_surplus in classes/financial_portfolio.py.
      So "Housing" = rent, or property tax/HOA/maintenance if you own; the mortgage payment
      itself belongs under Debts.
-  2. Essential expenses = housing + transportation + food + utilities + insurance + healthcare
-     (or the user's own override) + all debt minimum payments.
+  2. Essential expenses = the budget lines marked "need" (or, for plans with no line items, housing +
+     transportation + food + utilities + insurance + healthcare), or the user's own override, + all debt
+     minimum payments.
   3. Retirement accounts = 401(k), Roth 401(k), Roth IRA, Traditional IRA. HSAs are treated as
      health reserves. Taxable brokerage accounts count only toward investment allocation.
   4. Health "max out-of-pocket" is approximated by the deductible on health policies.
@@ -20,7 +21,7 @@ MODELLING CONVENTIONS (also shown to the user as "assumptions" with every analys
      the allocation analysis.
 """
 from backend.app.models.types import RETIREMENT_ACCOUNT_TYPES
-from backend.app.services import income_service
+from backend.app.services import budget, income_service
 
 EXPENSE_FIELDS = ("housing", "transportation", "food", "utilities", "insurance", "healthcare",
                   "education", "entertainment", "subscriptions", "other")
@@ -41,6 +42,8 @@ ASSUMPTIONS = [
     "If you leave the emergency-fund target on automatic, it is sized to your income stability "
     "(6 months if stable, 7.5 if variable, 9 if self-employed).",
     "Having no health insurance policy on file is scored as uninsured.",
+    "If you list your spending line by line on the Budget tab, essential expenses are the lines you marked as "
+    "needs (plus debt minimums), unless you've entered a manual essential-expenses figure.",
 ]
 
 
@@ -53,11 +56,14 @@ def total_expenses(expenses) -> float:
     return sum(_f(getattr(expenses, f)) for f in EXPENSE_FIELDS) if expenses else 0.0
 
 
-def essential_expenses(expenses) -> float:
+def essential_expenses(expenses, items=()) -> float:
+    """Manual override, else the budget lines marked "need" (Step 7), else the six essential category totals."""
     if expenses is None:
         return 0.0
     if expenses.essential_monthly is not None:
         return _f(expenses.essential_monthly)
+    if items:
+        return round(sum(budget.monthly_amount(i.amount, i.frequency) for i in items if i.bucket == "need"), 2)
     return sum(_f(getattr(expenses, f)) for f in ESSENTIAL_FIELDS)
 
 
@@ -164,7 +170,7 @@ def portfolio_to_engine_payload(portfolio) -> tuple[dict, list[str]]:
         "net_monthly_income": _f(income.net_monthly_income) + _f(income.other_monthly_income) if income else 0.0,
         "annual_gross_income": (_f(income.gross_monthly_income) * 12 + _f(income.annual_bonus)) if income else 0.0,
         "monthly_expenses": total_expenses(expenses) + debt_payments,
-        "essential_monthly_expenses": essential_expenses(expenses) + debt_payments,
+        "essential_monthly_expenses": essential_expenses(expenses, portfolio.expense_items) + debt_payments,
         "current_liquid_savings": sum(_f(c.balance) for c in portfolio.cash_accounts),
         "job_stability": job_stability,
         # None = automatic (engine sizes it to income stability); a number is the user's own choice

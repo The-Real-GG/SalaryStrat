@@ -69,6 +69,16 @@ RISK_CHOICES = [("conservative", "Conservative"), ("moderate", "Moderate"), ("ag
 # How a paycheck amount is quoted (Step 6). The same basis keys are understood by services/salary.py.
 PAY_BASIS_CHOICES = [("year", "per year"), ("month", "per month"), ("semimonthly", "twice a month"),
                      ("biweekly", "every 2 weeks"), ("week", "per week"), ("hour", "per hour")]
+# Budget (Step 7). The ten categories are the same ten the engine has always read (Expenses columns).
+EXPENSE_CATEGORY_CHOICES = [
+    ("housing", "Housing"), ("transportation", "Transportation"),
+    ("food", "Food & groceries"), ("utilities", "Utilities & phone"), ("insurance", "Insurance premiums"),
+    ("healthcare", "Healthcare out-of-pocket"), ("education", "Education & childcare"),
+    ("entertainment", "Entertainment & dining out"), ("subscriptions", "Subscriptions"), ("other", "Everything else")]
+BUDGET_BUCKET_CHOICES = [("need", "Need"), ("want", "Want")]
+EXPENSE_KIND_CHOICES = [("fixed", "Fixed"), ("flexible", "Flexible")]
+EXPENSE_FREQUENCY_CHOICES = [("monthly", "Monthly"), ("weekly", "Weekly"), ("biweekly", "Every 2 weeks"),
+                             ("quarterly", "Every 3 months"), ("semiannual", "Twice a year"), ("annual", "Yearly")]
 HOUSEHOLD_CHOICES = [("single", "Just me (one income)"), ("dual", "Me and a partner (two incomes)")]
 
 
@@ -78,3 +88,11 @@ def values(choices) -> set:
 
 def labels(choices) -> dict:
     return dict(choices)
+
+# ---- Step 8: tax profile and saved links
+HSA_COVERAGE_CHOICES = [("none", "No high-deductible health plan"), ("self", "HDHP, just me"),
+                        ("family", "HDHP, family coverage")]
+LINK_CATEGORY_CHOICES = [("brokerage", "Brokerage / investing"), ("retirement", "Retirement (401k, IRA)"),
+                         ("hsa", "HSA"), ("bank", "Bank / savings"), ("cd", "CDs / bonds"),
+                         ("debt", "Loans & credit cards"), ("insurance", "Insurance"), ("tax", "Taxes"),
+                         ("other", "Other")]

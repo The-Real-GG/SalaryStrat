@@ -10,13 +10,15 @@ The single place that turns "what the person typed" into the numbers the financi
     first save stores it properly), so nothing a user entered is lost.
 
 Take-home pay: if an earner doesn't know it, it is ESTIMATED from salary (salary.estimate_take_home_monthly)
-and flagged `take_home_estimated`, so screens and the engine notes can say so. Step 8 replaces the estimate
-with real tax tables.
+and flagged `take_home_estimated`, so screens and the engine notes can say so. Since Step 8 the estimate uses the
+chosen tax year's real federal brackets and payroll taxes (financial_engine/tax.py); a dual-income household is
+taxed jointly.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy.orm import Session
 
+from backend.app.financial_engine import tax
 from backend.app.repositories import portfolio_repository as pr
 from backend.app.repositories.errors import ValidationError
 from backend.app.services import salary as sal
@@ -70,6 +72,8 @@ class HouseholdIncome:
     earners: list[EarnerSummary] = field(default_factory=list)
     other_monthly_income: float = 0.0
     from_legacy_totals: bool = False        # True when built from pre-Step-6 totals (never saved as earners)
+    tax_year: int | None = None             # year whose rules produced the estimates (None = none were needed)
+    estimated_rate: float = 0.0             # share of gross that went to tax in the estimate
 
     @property
     def monthly_base_gross(self) -> float:
@@ -136,7 +140,26 @@ def household_from_portfolio(portfolio) -> HouseholdIncome:
                                          hours_per_week=sal.DEFAULT_HOURS_PER_WEEK, weeks_per_year=sal.DEFAULT_WEEKS_PER_YEAR,
                                          annual_bonus=income.annual_bonus,
                                          take_home_monthly=income.net_monthly_income or None))]
-    return HouseholdIncome(household_type=htype, earners=earners, other_monthly_income=other, from_legacy_totals=legacy)
+    household = HouseholdIncome(household_type=htype, earners=earners, other_monthly_income=other, from_legacy_totals=legacy)
+    return _apply_tax_estimates(household, portfolio.tax_profile)
+
+
+def _apply_tax_estimates(household: HouseholdIncome, profile) -> HouseholdIncome:
+    """Fill in take-home pay for earners who left it blank, using the tax year's real rules (Step 8).
+    A dual-income household is taxed jointly on both salaries together, then each person's share is used."""
+    if not household.uses_estimate:
+        return household
+    year = tax.choose_year(profile.tax_year if profile else None).year
+    state_rate = float(profile.state_tax_rate) if profile and profile.state_tax_rate else 0.0
+    status = "married_joint" if household.household_type == "dual" else "single"
+    gross = [e.annual_base_gross for e in household.earners]
+    if status == "single":
+        gross = gross[:1]
+    est = tax.estimate_take_home(gross, year, status, state_rate)
+    earners = [replace(e, take_home_monthly=est.take_home_monthly[i])
+               if e.take_home_estimated and i < len(est.take_home_monthly) else e
+               for i, e in enumerate(household.earners)]
+    return replace(household, earners=earners, tax_year=year, estimated_rate=round(est.effective_rate, 4))
 
 
 @dataclass
@@ -160,9 +183,9 @@ def estimate_note(household: HouseholdIncome) -> str | None:
     names = [e.display_name for e in household.earners if e.take_home_estimated]
     if not names:
         return None
-    return (f"Take-home pay for {' and '.join(names)} was estimated from salary (about "
-            f"{sal.estimated_tax_rate(sum(e.annual_base_gross for e in household.earners if e.take_home_estimated)) * 100:.0f}% "
-            "goes to taxes). Enter your real take-home pay for a more accurate score.")
+    year = f" using {household.tax_year} federal tax rules and payroll taxes" if household.tax_year else ""
+    return (f"Take-home pay for {' and '.join(names)} was estimated from salary{year} (about "
+            f"{household.estimated_rate * 100:.0f}% goes to taxes). Enter your real take-home pay for a more accurate score.")
 
 
 # ------------------------------------------------------------------------------- saving

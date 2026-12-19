@@ -6,10 +6,10 @@ from backend.app.models import choices as C
 from backend.app.repositories import portfolio_repository as pr
 from backend.app.repositories import user_repository as users
 from backend.app.repositories.errors import RepositoryError
-from backend.app.services import income_service
+from backend.app.services import budget, budget_service, income_service
 from backend.app.services import salary
 from backend.app.services.portfolio_service import SyncError, SyncResult, sync_holdings, sync_items
-from frontend import state, tables
+from frontend import state, tables, theme
 from frontend.formatting import money, pct
 from frontend.tables import Col
 
@@ -23,6 +23,17 @@ RISK = dict(C.RISK_CHOICES)
 HOUSEHOLD = dict(C.HOUSEHOLD_CHOICES)
 PAY_BASIS = dict(C.PAY_BASIS_CHOICES)
 
+EXPENSE_COLS = [
+    Col("name", "What it's for", "text"),
+    Col("category", "Category", "select", C.EXPENSE_CATEGORY_CHOICES,
+        help="Housing means rent, or property tax / HOA / maintenance if you own your home. Your mortgage goes on the Debts tab."),
+    Col("bucket", "Need or want", "select", C.BUDGET_BUCKET_CHOICES,
+        help="Needs are things you must pay to live and work (rent, groceries, insurance). Wants are the rest."),
+    Col("kind", "Fixed or flexible", "select", C.EXPENSE_KIND_CHOICES,
+        help="Fixed costs are the same every month (rent, insurance). Flexible ones vary and are easier to change (food, fun)."),
+    Col("amount", "Amount", "money"),
+    Col("frequency", "How often", "select", C.EXPENSE_FREQUENCY_CHOICES, help="Yearly and quarterly bills are converted to a monthly cost."),
+]
 CASH_COLS = [
     Col("name", "Account name", "text"),
     Col("account_type", "Type", "select", C.CASH_ACCOUNT_CHOICES),
@@ -133,9 +144,10 @@ with session_scope() as db:
     plan = pr.load_full_portfolio(db, uid, pid)
     income, expenses = plan.income, plan.expenses
     household = income_service.household_from_portfolio(plan)
+    budget_view = budget_service.budget_from_portfolio(plan)
     accounts = [(a.id, a.name, a.account_type, a.allocation) for a in plan.investment_accounts]
 
-tabs = st.tabs(["Profile & plan", "Income & expenses", "Cash", "Debts", "Investments", "Insurance", "More"])
+tabs = st.tabs(["Profile & plan", "Income", "Budget", "Cash", "Debts", "Investments", "Insurance", "More"])
 
 # ---------------------------------------------------------------------- profile & plan
 with tabs[0]:
@@ -272,43 +284,112 @@ with tabs[1]:
                                 value=float(income.other_monthly_income), key=f"other_income_{pid}_{version}",
                                 help="Rental income, side gigs, child support, a pension: anything regular that isn't one of the jobs above.")
 
-        st.subheader("Monthly expenses")
-        st.caption("Do NOT include loan or credit-card payments here: enter those on the Debts tab and they are added "
-                   "automatically. Housing means rent, or property tax / HOA / maintenance if you own your home.")
-        fields = {}
-        grid = st.columns(2)
-        spec = [("housing", "Housing (rent, or property tax / HOA / maintenance)"), ("transportation", "Transportation (gas, transit, insurance, upkeep)"),
-                ("food", "Food"), ("utilities", "Utilities & phone"), ("insurance", "Insurance premiums (health, auto, home…)"),
-                ("healthcare", "Healthcare out-of-pocket"), ("education", "Education & childcare"),
-                ("entertainment", "Entertainment & dining out"), ("subscriptions", "Subscriptions"), ("other", "Everything else")]
-        for i, (field, label) in enumerate(spec):
-            fields[field] = grid[i % 2].number_input(label, min_value=0.0, step=25.0, value=float(getattr(expenses, field)),
-                                                     key=f"exp_{field}_{pid}_{version}")
-        essential = st.number_input("Essential expenses override (0 = calculate automatically)", min_value=0.0, step=50.0,
-                                    value=float(expenses.essential_monthly or 0.0),
-                                    help="Only fill this in if you want to say exactly how much of your spending is unavoidable.")
-        income_saved = st.form_submit_button("Save income & expenses", type="primary")
+        income_saved = st.form_submit_button("Save income", type="primary")
     if income_saved:
         def _save_money(db):
-            result = income_service.save_household(db, uid, pid, household_type=htype, earners=inputs,
-                                                   other_monthly_income=other)
-            pr.upsert_expenses(db, uid, pid, essential_monthly=essential or None, **fields)
-            return result
+            return income_service.save_household(db, uid, pid, household_type=htype, earners=inputs,
+                                                 other_monthly_income=other)
         save(_save_money)
     income_summary(household)
 
-# ------------------------------------------------------------------------------ cash
+# ---------------------------------------------------------------------------- budget
+def budget_summary(view: budget_service.BudgetView) -> None:
+    s = view.summary
+    if not s.has_income:
+        st.info("Add your income on the Income tab to compare your spending with your targets.")
+    top = st.columns(4)
+    top[0].metric("Take-home per month", money(s.take_home) + (" (est.)" if view.take_home_estimated else ""))
+    top[1].metric("Needs", money(s.needs), help="Spending you must make (rent, groceries, insurance) plus your debt minimums.")
+    top[2].metric("Wants", money(s.wants))
+    top[3].metric("Left to save", money(s.leftover),
+                  help="Take-home pay minus needs and wants. It can go to savings, extra debt payments, or be unassigned.")
+    rows = []
+    for b in s.buckets:
+        if b.share is None:
+            rows.append(theme.bar(0, b.label, f"{money(b.amount)} \u00b7 target {pct(b.target_share, 0)}", empty=True))
+        else:
+            rows.append(theme.bar(min(b.share * 100, 100), b.label,
+                                  f"{money(b.amount)} \u00b7 {pct(b.share, 0)} of take-home \u00b7 target {pct(b.target_share, 0)}"))
+    st.markdown("".join(rows), unsafe_allow_html=True)
+    for line in budget.observations(s):
+        st.markdown(f"- {line}")
+    notes = list(view.notes)
+    if s.debt_minimums:
+        notes.append(f"Debt minimum payments from the Debts tab ({money(s.debt_minimums)} a month) are counted as needs.")
+    if view.take_home_estimated:
+        notes.append("Take-home pay is estimated from your salary. Enter your real take-home on the Income tab for exact numbers.")
+    for note in notes:
+        st.caption(note)
+
+
 with tabs[2]:
+    st.subheader("Your budget")
+    st.caption("List your regular spending. Do NOT include loan or credit-card payments: enter those on the Debts tab "
+               "and they are added automatically. Everything on the Dashboard and in your score uses this list.")
+    budget_summary(budget_view)
+
+    with st.expander("Your target split"):
+        st.caption("How you'd like to divide your take-home pay. The popular starting point is 50% needs, 30% wants, "
+                   "20% savings. The three must add up to 100%.")
+        t = budget_view.summary.targets
+        with st.form(f"targets_{pid}_{version}", border=False):
+            cols3 = st.columns(3)
+            n_pct = cols3[0].number_input("Needs target (%)", min_value=0.0, max_value=100.0, step=1.0,
+                                          value=round(t.needs * 100, 1), key=f"t_needs_{pid}_{version}")
+            w_pct = cols3[1].number_input("Wants target (%)", min_value=0.0, max_value=100.0, step=1.0,
+                                          value=round(t.wants * 100, 1), key=f"t_wants_{pid}_{version}")
+            s_pct = cols3[2].number_input("Savings target (%)", min_value=0.0, max_value=100.0, step=1.0,
+                                          value=round(t.savings * 100, 1), key=f"t_savings_{pid}_{version}")
+            buttons = st.columns([1, 1, 3])
+            targets_saved = buttons[0].form_submit_button("Save targets", type="primary")
+            targets_reset = buttons[1].form_submit_button("Reset to 50/30/20")
+        if targets_saved:
+            save(lambda db: budget_service.save_targets(db, uid, pid, needs_pct=n_pct, wants_pct=w_pct, savings_pct=s_pct))
+        if targets_reset:
+            save(lambda db: budget_service.save_targets(db, uid, pid, needs_pct=50, wants_pct=30, savings_pct=20))
+
+    st.markdown("##### Your expenses")
+    if budget_view.from_legacy_totals:
+        st.caption("These lines were built from the category totals you entered before. Press Save changes to keep "
+                   "them as individual lines you can edit.")
+    new_expense = tables.add_form(EXPENSE_COLS, key=f"add_expense_item_{pid}_{version}", title="Add an expense",
+                                  button="Add expense")
+    if new_expense is not None:
+        save(lambda db: budget_service.add_expense_item(db, uid, pid, **new_expense))
+    if not budget_view.items:
+        st.info("Nothing here yet. Use the \u2795 form above to add your first expense: rent, groceries, insurance, subscriptions...")
+    else:
+        with st.form(f"form_expense_item_{pid}_{version}", border=False):
+            expense_rows = tables.editor(budget_view.items, EXPENSE_COLS, key=f"editor_expense_item_{pid}_{version}")
+            expenses_saved = st.form_submit_button("Save changes", type="primary")
+        if expenses_saved:
+            save(lambda db: budget_service.sync_expense_items(db, uid, pid, expense_rows))
+
+    with st.expander("Advanced: set essential expenses by hand"):
+        with st.form(f"essential_{pid}_{version}", border=False):
+            essential = st.number_input("Essential expenses override (0 = calculate automatically)", min_value=0.0, step=50.0,
+                                        value=float(expenses.essential_monthly or 0.0), key=f"essential_{pid}_{version}_value",
+                                        help="Only fill this in if you want to say exactly how much of your spending is unavoidable. "
+                                             "It replaces the needs total when your score is calculated.")
+            override_saved = st.form_submit_button("Save", type="primary")
+        if override_saved:
+            def _save_override(db):
+                budget_service.save_essential_override(db, uid, pid, essential)
+                return "Saved."
+            save(_save_override)
+
+# ------------------------------------------------------------------------------ cash
+with tabs[3]:
     items_form("cash_account", CASH_COLS, "Checking, savings, money-market and CD accounts. Change any cell below and press Save; "
                "tick Remove to delete a row.", "Add a cash account")
 
 # ----------------------------------------------------------------------------- debts
-with tabs[3]:
+with tabs[4]:
     items_form("debt", DEBT_COLS, "Every loan and credit card, including your mortgage. Enter interest rates as percents (23.99, not 0.2399).",
                "Add a debt")
 
 # ----------------------------------------------------------------------- investments
-with tabs[4]:
+with tabs[5]:
     st.subheader("Accounts")
     items_form("investment_account", ACCOUNT_COLS, "401(k), IRAs, HSA and brokerage accounts. HSAs count as health reserves; "
                "401(k)s and IRAs drive your retirement projection.", "Add an investment account")
@@ -354,13 +435,13 @@ with tabs[4]:
             st.caption("The split is only used when an account has no holdings listed. It must add up to 100%.")
 
 # -------------------------------------------------------------------------- insurance
-with tabs[5]:
+with tabs[6]:
     items_form("insurance_policy", INSURANCE_COLS,
                "Life, disability and health policies. If you have no health policy listed you are scored as uninsured.",
                "Add an insurance policy")
 
 # ----------------------------------------------------------------------------- more
-with tabs[6]:
+with tabs[7]:
     st.subheader("Pre-tax payroll deductions")
     items_form("pre_tax_contribution", PRETAX_COLS, "Amounts taken from your paycheck before tax (401k, HSA, FSA…). They count as savings.",
                "Add a payroll deduction")

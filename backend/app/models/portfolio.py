@@ -47,6 +47,8 @@ class Portfolio(Base):
     income = relationship("Income", uselist=False, back_populates="portfolio", **CASCADE)
     earners = relationship("IncomeEarner", back_populates="portfolio", order_by="IncomeEarner.position", **CASCADE)
     expenses = relationship("Expenses", uselist=False, back_populates="portfolio", **CASCADE)
+    tax_profile = relationship("TaxProfile", uselist=False, back_populates="portfolio", **CASCADE)
+    expense_items = relationship("ExpenseItem", back_populates="portfolio", order_by="ExpenseItem.id", **CASCADE)
     cash_accounts = relationship("CashAccount", back_populates="portfolio", **CASCADE)
     debts = relationship("Debt", back_populates="portfolio", **CASCADE)
     investment_accounts = relationship("InvestmentAccount", back_populates="portfolio", **CASCADE)
@@ -113,6 +115,9 @@ class Expenses(Base):
         CheckConstraint("housing >= 0 AND transportation >= 0 AND food >= 0 AND utilities >= 0 "
                         "AND insurance >= 0 AND healthcare >= 0 AND education >= 0 "
                         "AND entertainment >= 0 AND subscriptions >= 0 AND other >= 0", name="nonneg"),
+        CheckConstraint("target_needs_pct >= 0 AND target_wants_pct >= 0 AND target_savings_pct >= 0 "
+                        "AND ABS(target_needs_pct + target_wants_pct + target_savings_pct - 1) < 0.0005",
+                        name="targets_valid"),
     )
     portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
     housing: Mapped[float] = mapped_column(Money, nullable=False, default=0)
@@ -126,7 +131,35 @@ class Expenses(Base):
     subscriptions: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     other: Mapped[float] = mapped_column(Money, nullable=False, default=0)
     essential_monthly: Mapped[float | None] = mapped_column(Money)   # optional override
+    # Budget split targets (Step 7): shares of take-home pay. Must add up to 1.
+    target_needs_pct: Mapped[float] = mapped_column(Rate, nullable=False, default=0.50, server_default="0.5")
+    target_wants_pct: Mapped[float] = mapped_column(Rate, nullable=False, default=0.30, server_default="0.3")
+    target_savings_pct: Mapped[float] = mapped_column(Rate, nullable=False, default=0.20, server_default="0.2")
     portfolio = relationship("Portfolio", back_populates="expenses")
+
+
+class ExpenseItem(Base):
+    """One line of the budget. The ten category totals on `Expenses` are DERIVED from these rows
+    (services/budget_service.recompute_expense_totals) so the engine adapter keeps working unchanged."""
+    __tablename__ = "expense_items"
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="nonneg"),
+        CheckConstraint("bucket IN ('need','want')", name="bucket_valid"),
+        CheckConstraint("kind IN ('fixed','flexible')", name="kind_valid"),
+        CheckConstraint("frequency IN ('weekly','biweekly','monthly','quarterly','semiannual','annual')",
+                        name="frequency_valid"),
+        CheckConstraint("category IN ('housing','transportation','food','utilities','insurance','healthcare',"
+                        "'education','entertainment','subscriptions','other')", name="category_valid"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
+    bucket: Mapped[str] = mapped_column(String(8), nullable=False, default="need")
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="fixed")
+    amount: Mapped[float] = mapped_column(Money, nullable=False, default=0)           # per `frequency`
+    frequency: Mapped[str] = mapped_column(String(12), nullable=False, default="monthly")
+    portfolio = relationship("Portfolio", back_populates="expense_items")
 
 
 class CashAccount(Base):
@@ -244,3 +277,50 @@ class Goal(Base):
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     category: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
     portfolio = relationship("Portfolio", back_populates="goals")
+
+class TaxProfile(Base):
+    """Inputs the savings cascade needs that aren't stored elsewhere (Step 8). One row per plan.
+    Per-earner columns end in _1 (plan owner) or _2 (partner). NULL means "work it out from the rest of the plan"
+    (for example the match from the Investments tab), so nothing has to be typed twice."""
+    __tablename__ = "tax_profiles"
+    __table_args__ = (
+        CheckConstraint("hsa_coverage IN ('none','self','family')", name="hsa_coverage_valid"),
+        CheckConstraint("state_tax_rate >= 0 AND state_tax_rate <= 0.2", name="state_rate_valid"),
+        CheckConstraint("(age_1 IS NULL OR (age_1 >= 14 AND age_1 <= 120)) AND (age_2 IS NULL OR (age_2 >= 14 AND age_2 <= 120))",
+                        name="ages_valid"),
+        CheckConstraint("(match_rate_1 IS NULL OR match_rate_1 >= 0) AND (match_rate_2 IS NULL OR match_rate_2 >= 0) "
+                        "AND (match_cap_1 IS NULL OR (match_cap_1 >= 0 AND match_cap_1 <= 1)) "
+                        "AND (match_cap_2 IS NULL OR (match_cap_2 >= 0 AND match_cap_2 <= 1)) "
+                        "AND (deferral_1 IS NULL OR deferral_1 >= 0) AND (deferral_2 IS NULL OR deferral_2 >= 0)",
+                        name="plan_inputs_nonneg"),
+        CheckConstraint("tax_year IS NULL OR (tax_year >= 2000 AND tax_year <= 2100)", name="tax_year_valid"),
+    )
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
+    tax_year: Mapped[int | None] = mapped_column(Integer)                 # NULL = current year
+    state_tax_rate: Mapped[float] = mapped_column(Rate, nullable=False, default=0, server_default="0")
+    hsa_coverage: Mapped[str] = mapped_column(String(8), nullable=False, default="none", server_default="none")
+    age_1: Mapped[int | None] = mapped_column(Integer)
+    age_2: Mapped[int | None] = mapped_column(Integer)
+    has_plan_1: Mapped[bool | None] = mapped_column()
+    has_plan_2: Mapped[bool | None] = mapped_column()
+    match_rate_1: Mapped[float | None] = mapped_column(Rate)
+    match_rate_2: Mapped[float | None] = mapped_column(Rate)
+    match_cap_1: Mapped[float | None] = mapped_column(Rate)
+    match_cap_2: Mapped[float | None] = mapped_column(Rate)
+    deferral_1: Mapped[float | None] = mapped_column(Money)               # monthly 401(k) contribution now
+    deferral_2: Mapped[float | None] = mapped_column(Money)
+    portfolio = relationship("Portfolio", back_populates="tax_profile")
+
+
+class ResourceLink(Base):
+    """A personal bookmark: the user names and saves a link to one of their own account sites (Step 8).
+    Belongs to the USER, not a plan, so it survives plan deletion. The app stores the address and opens it in a
+    new tab; it never fetches it."""
+    __tablename__ = "resource_links"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(_fk("users.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    category: Mapped[str] = mapped_column(String(16), nullable=False, default="other", server_default="other")
+    notes: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
