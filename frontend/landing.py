@@ -2,7 +2,7 @@
 import streamlit as st
 
 from backend.app.configuration import config
-from frontend import auth, theme
+from frontend import auth, legal, theme
 
 
 def render_signed_out() -> None:
@@ -39,3 +39,7 @@ def render_signed_out() -> None:
         with st.container(key="dev_login"):
             if st.button("Continue as demo user"):
                 auth.dev_login()
+
+    st.markdown('<div style="height:3rem"></div>', unsafe_allow_html=True)
+    st.caption("By signing in you agree to the terms below and confirm you are 18 or older. SalaryStrat is educational, not financial advice.")
+    legal.legal_sections()

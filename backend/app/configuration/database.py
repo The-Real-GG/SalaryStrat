@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from sqlalchemy import MetaData, create_engine, event, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-from backend.app.configuration.config import DATABASE_URL, IS_SQLITE
+from backend.app.configuration.config import DATABASE_URL, DB_MAX_OVERFLOW, DB_POOL_SIZE, IS_SQLITE
 
 if IS_SQLITE:
     # Streamlit serves each session on its own thread; SQLite must allow that.
@@ -37,8 +37,8 @@ else:
         DATABASE_URL,
         pool_pre_ping=True,   # transparently replaces connections the server has dropped
         pool_recycle=300,     # recycle connections every 5 minutes
-        pool_size=5,
-        max_overflow=5,
+        pool_size=DB_POOL_SIZE,
+        max_overflow=DB_MAX_OVERFLOW,
         connect_args=_connect_args,
     )
 

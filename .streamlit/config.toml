@@ -3,9 +3,14 @@
 
 [server]
 enableStaticServing = true
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false           # no Streamlit telemetry from the app
 
 [client]
 toolbarMode = "minimal"            # hides the "Deploy" button and developer menu
+showErrorDetails = "type"          # visitors see the kind of error, never a stack trace (details stay in the logs)
 showSidebarNavigation = false      # we draw our own sidebar
 
 [theme]

@@ -80,6 +80,9 @@ def _normalize_database_url(url: str) -> str:
 
 APP_ENV = get_setting("APP_ENV", "development")  # "development" | "production"
 
+from backend.app.configuration import logging_setup as _logging_setup  # noqa: E402  (after settings exist)
+_logging_setup.configure()
+
 # Local development falls back to a throwaway SQLite file so the app runs with zero setup.
 # SQLite is NOT suitable for Streamlit Community Cloud (its disk is wiped on restart);
 # production must set DATABASE_URL to a managed Postgres database.
@@ -127,3 +130,20 @@ def require_real_database() -> None:
             "Run `python -m backend.app.scripts.check_db` for details.\n"
         )
     print(f"Using database: {describe_database()}")
+
+# ---- Public details shown on the Privacy / Terms text (Step 15). Set these in Streamlit secrets. -------------------
+LEGAL_NAME = str(get_setting("LEGAL_NAME", "") or "").strip()
+SUPPORT_EMAIL = str(get_setting("SUPPORT_EMAIL", "") or "").strip()
+APP_URL = str(get_setting("APP_URL", "") or "").strip()
+
+# Database pool sizes. Supabase's Session pooler allows a limited number of connections on the free plan, and Streamlit
+# serves every visitor from one process, so keep these small.
+def _int_setting(key: str, default: int) -> int:
+    try:
+        return max(1, int(float(get_setting(key, default))))
+    except (TypeError, ValueError):
+        return default
+
+
+DB_POOL_SIZE = _int_setting("DB_POOL_SIZE", 3)
+DB_MAX_OVERFLOW = _int_setting("DB_MAX_OVERFLOW", 2)

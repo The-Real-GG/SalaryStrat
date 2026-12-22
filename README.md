@@ -1,110 +1,61 @@
-# Smart Financial Allocation & Risk Engine (SalaryStrat)
+# SalaryStrat
 
-An open-source, Python-powered financial planning engine and interactive educational framework. **SFARE** helps individuals and families intelligently optimize their salary allocation across mandatory expenses, tax-advantaged accounts, lifestyle spending, and active investment strategies.
+**Every dollar in its perfect place.** SalaryStrat (Smart Salary Routing) turns a salary into a plan: what to pay, save and invest next, in the order that tends to be most tax-efficient, with scores, forecasts and a built-in finance course.
 
-Through dynamic multi-year forecasting and statistical Monte Carlo trading simulations, SFARE equips users with quantitative insights into long-term compound growth versus the statistical reality of day trading risks.
+Built with Streamlit, a pure-Python financial engine, Supabase PostgreSQL and Google sign-in. Educational only; **not financial, tax or legal advice**.
 
----
+## What it does
 
-## 🎯 Project Goals
+- **Dashboard & SalaryStrat score:** net worth, surplus, debt, and a 0-100 score with sub-scores and a plain-English "Why these scores?" explanation, alongside verified third-party methods.
+- **My Portfolio:** plans with income (single or dual), fixed expenses, lifestyle budget, accounts, debts and goals.
+- **Next Dollar:** the tax-advantaged cascade (employer match, HSA, IRA, 401(k), taxable) with a link hub for each account.
+- **Forecast:** Monte Carlo net-worth ranges with editable assumptions.
+- **Investing tools:** Kelly-criterion sizing and a Roth IRA tracker.
+- **Learn:** an 11-unit, 55-lesson roadmap (XP, levels, quizzes with a calculator) plus a 67-term glossary, with expert sources on every lesson.
+- **AI assistant (optional):** grounded, numbers-only context, per-person daily limits, explicit consent.
+- **Account:** download all your data, or delete your account.
 
-The main objectives of this project are:
-1. **Holistic Household Financial Planning:** Provide a unified platform that ingests multi-salary household incomes, applies realistic tax and bonus estimates, and automates optimal dollar routing across various investment/expense buckets.
-2. **Quantitative Risk Education:** Educate users on the explicit risks of day trading using Monte Carlo simulations and probability modeling rather than anecdotal rules of thumb.
-3. **Automated Tax Cascade:** Maximally leverage tax-sheltered accounts (**401(k)**, **IRA**, **HSA**) before routing funds into discretionary taxable accounts or trading allocations.
-4. **Customizable Lifestyle Balance:** Integrate a *Lifestyle Adjustment Metric* that balances long-term wealth accumulation with real-world entertainment, fun, and immediate quality of life.
+## Project layout
 
----
+```
+streamlit_app.py            entry point
+frontend/                   pages (views/), theme, helpers
+backend/app/
+  financial_engine/         pure Python maths (no database, no Streamlit)
+  services/ repositories/ models/    the layers, in that order
+  education/                glossary + lesson curriculum
+  scripts/                  check_db, seed, preflight
+alembic/                    database migrations
+.github/workflows/          tests on every push; weekly encrypted backup
+```
 
-## ✨ Key Features
+Layers never skip: `views -> frontend helpers -> services -> repositories -> models`.
 
-### 1. Family & Multi-Salary Aggregation
-- Input and merge multiple salary streams (e.g., dual-earner households).
-- Calculate estimated base pay vs. variable annual performance bonuses.
-- Custom tax assumptions and filing status settings.
+## Run it locally
 
-### 2. Salary Breakdown & Optimization Cascade
-- **Mandatory Expense Layer:** Deducts essential recurring obligations (bills, rent/mortgage, insurance premiums).
-- **Lifestyle Metric:** Sets aside a user-defined percentage or fixed dollar amount for entertainment, travel, and personal enjoyment.
-- **Tax-Advantaged Cascade:** Automatically routes remaining funds based on optimal efficiency:
-  1. Employer 401(k) Match (Instant 100% ROI)
-  2. Health Savings Account (HSA) (Triple tax advantage)
-  3. Roth / Traditional Individual Retirement Accounts (IRAs)
-  4. Maxing out remaining 401(k) contribution limit
-  5. Taxable Brokerage / Risk Capital
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .streamlit/secrets.toml.example .streamlit/secrets.toml     # fill in; see GOOGLE_OAUTH_SETUP.md
+alembic upgrade head
+streamlit run streamlit_app.py
+pytest
+```
 
-### 3. Day Trading Educational & Risk Engine
-- Dedicated educational module focused on position sizing, leverage risks, and capital loss probabilities.
-- Explains the mathematical friction of short-term capital gains tax vs. long-term passive holding.
-- Visualizes drawdowns, win-rate sensitivity, and account ruin probability.
+With no `DATABASE_URL` it uses a throwaway SQLite file. For a quick look without Google, set `DEV_LOGIN=true` and `APP_ENV=development` for a "Continue as demo user" button (never available in production).
 
-### 4. Monte Carlo Trading Simulations
-- Simulates thousands of potential trade trajectories based on historical volatility, win rates, and risk-reward ratios.
-- Generates probability distribution curves (e.g., 5th, 50th, and 95th percentiles) for active trading accounts over custom time horizons.
+## Deploy
 
-### 5. X-Year Cash Flow & Compound Interest Forecasting
-- Multi-year forward forecasting (1 to 30+ years) showing cumulative portfolio value over time.
-- Adjusts for inflation, salary growth rates, and dynamic contribution increases.
-- Displays full cash flow breakdowns per account type year-by-year.
+See `STEP15_DEPLOY.md`: Supabase Session pooler, `alembic upgrade head`, Streamlit Community Cloud secrets, Google redirect URI, then `python -m backend.app.scripts.preflight`.
 
----
+## Configuration
 
-## 📌 Scope Boundaries
+All settings come from environment variables or Streamlit secrets (never from code). See `.streamlit/secrets.toml.example` for every one: `APP_ENV`, `DATABASE_URL`, `LEGAL_NAME`, `SUPPORT_EMAIL`, `APP_URL`, `AGENT_ENABLED`, `GROQ_API_KEY`, `AGENT_DAILY_LIMIT`, `LOG_LEVEL`, and the `[auth]` section.
 
-| In Scope | Out of Scope (Future Roadmap) |
-| :--- | :--- |
-| Single & dual-income salary parsing | Direct portfolio-to-portfolio benchmark comparisons |
-| Tax-advantaged cascade optimization | Real-time brokerage API trading execution |
-| Fixed expenses & lifestyle budget allocation | Tax return filing & automated tax filing integrations |
-| Monte Carlo active risk simulations | Direct bank account linking (Plaid integration) |
-| Multi-year cumulative cash flow & compound returns | |
+## Keeping it current
 
----
+Tax limits and benchmark figures in the lessons and engine change every year. Each lesson unit carries a "checked" month; refresh them each January against IRS, SSA and FINRA publications.
 
-## 🏗 System Architecture & Workflow
+## License and disclaimer
 
-```text
-┌──────────────────────────────┐
-│  Dual/Single Salary Input    │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│    Estimated Bonus Parser    │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│    Net Income Deductions     │
-├──────────────────────────────┤
-│ ├── Fixed Bills & Insurance  │
-│ └── Lifestyle Adjuster       │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│    Tax-Advantaged Cascade    │
-├──────────────────────────────┤
-│ ├── 1. 401(k) Employer Match │
-│ ├── 2. Max HSA Contribution  │
-│ ├── 3. Max Roth/Trad IRA     │
-│ └── 4. Max Remaining 401(k)  │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│ Surplus Discretionary Capital│
-├──────────────────────────────┤
-│ ├── Passive Index Funds      │
-│ └── Day Trading Allocation   │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│ Monte Carlo Risk Simulation  │
-└──────────────┬───────────────┘
-               │
-               ▼
-┌──────────────────────────────┐
-│  X-Year Compound Forecast    │
-└──────────────────────────────┘
+SalaryStrat provides general educational information. It is not a registered investment adviser, tax preparer or law firm.

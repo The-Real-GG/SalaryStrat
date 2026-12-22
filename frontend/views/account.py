@@ -7,7 +7,7 @@ from backend.app.configuration.database import session_scope
 from backend.app.repositories import user_repository as users
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services.export_service import export_user_data
-from frontend import agent_panel, auth, state
+from frontend import agent_panel, auth, legal, state
 
 uid = state.require_user()
 agent_panel.mount("account")
@@ -28,6 +28,9 @@ st.caption("You sign in with Google. SalaryStrat never sees or stores your Googl
 st.subheader("Your data")
 st.download_button("Download a copy of my data (JSON)", data=json.dumps(export, indent=2, default=str),
                    file_name="salarystrat-my-data.json", mime="application/json")
+
+st.subheader("Legal")
+legal.legal_sections()
 
 st.subheader("Sign out")
 if st.button("Sign out"):
