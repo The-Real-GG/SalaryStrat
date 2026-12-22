@@ -1,6 +1,3 @@
-# Weekly encrypted backup of the production database. Supabase's free plan has no downloadable backups.
-# Needs two repository secrets: BACKUP_DATABASE_URL (the Session pooler string) and BACKUP_PASSPHRASE (any long random text; keep a copy!).
-# The dump is encrypted BEFORE upload, so it is safe even if the repository is public. Artifacts expire after 30 days.
 name: backup
 on:
   schedule:
@@ -24,7 +21,6 @@ jobs:
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           test -n "$DB_URL" && test -n "$PASS"
-          # trim whitespace/newlines and surrounding quotes, then drop any "+driver" from the scheme
           URL="$(printf '%s' "$DB_URL" | tr -d '\r\n' | sed -E 's/^[[:space:]"'"'"']+//; s/[[:space:]"'"'"']+$//; s#^(postgres(ql)?)\+[a-z0-9_]+://#\1://#')"
           case "$URL" in
             postgres://*|postgresql://*) ;;
@@ -33,3 +29,10 @@ jobs:
           /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges --format=custom -d "$URL" -f backup.dump
           gpg --batch --yes --passphrase "$PASS" --pinentry-mode loopback --symmetric --cipher-algo AES256 -o "salarystrat-$(date +%F).dump.gpg" backup.dump
           rm backup.dump
+          ls -l salarystrat-*.dump.gpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salarystrat-backup
+          path: salarystrat-*.dump.gpg
+          if-no-files-found: error
+          retention-days: 30
