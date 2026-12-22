@@ -9,12 +9,13 @@ from backend.app.repositories.errors import RepositoryError
 from backend.app.services import budget, budget_service, income_service
 from backend.app.services import salary
 from backend.app.services.portfolio_service import SyncError, SyncResult, sync_holdings, sync_items
-from frontend import state, tables, theme
+from frontend import agent_panel, state, tables, theme
 from frontend.formatting import money, pct
 from frontend.tables import Col
 
 uid = state.require_user()
 pid = state.active_portfolio_id()
+agent_panel.mount("portfolio")
 version = state.data_version()
 
 EMPLOYMENT = dict(C.EMPLOYMENT_CHOICES)

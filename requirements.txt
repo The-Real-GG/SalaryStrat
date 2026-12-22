@@ -5,3 +5,4 @@ sqlalchemy>=2.0
 alembic>=1.13              # database migrations
 psycopg[binary]>=3.1       # PostgreSQL driver
 python-dotenv>=1.0         # local .env support
+requests>=2.31            # AI assistant calls (installed with Streamlit; listed explicitly)

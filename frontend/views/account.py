@@ -7,9 +7,10 @@ from backend.app.configuration.database import session_scope
 from backend.app.repositories import user_repository as users
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services.export_service import export_user_data
-from frontend import auth, state
+from frontend import agent_panel, auth, state
 
 uid = state.require_user()
+agent_panel.mount("account")
 
 st.title("Account")
 state.show_flash()

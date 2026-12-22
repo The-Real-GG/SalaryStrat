@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.configuration.database import Base
@@ -16,7 +16,8 @@ class User(Base):
     stable, unique account id (the OIDC `sub` claim). No passwords are stored.
     """
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("auth_provider", "auth_sub", name="uq_users_provider_sub"),)
+    __table_args__ = (UniqueConstraint("auth_provider", "auth_sub", name="uq_users_provider_sub"),
+                      CheckConstraint("preferred_score IN ('salarystrat','benchmark','cfpb')", name="preferred_score_valid"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     auth_provider: Mapped[str] = mapped_column(String(32), nullable=False, default="google")
@@ -31,6 +32,8 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(String(128))
     state: Mapped[str | None] = mapped_column(String(64))
     zip_code: Mapped[str | None] = mapped_column(String(20))
+    preferred_score: Mapped[str] = mapped_column(String(16), nullable=False, default="salarystrat", server_default="salarystrat")
+    agent_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # agreed to share page numbers with the AI provider
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

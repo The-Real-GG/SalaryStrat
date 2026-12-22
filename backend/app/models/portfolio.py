@@ -48,6 +48,7 @@ class Portfolio(Base):
     earners = relationship("IncomeEarner", back_populates="portfolio", order_by="IncomeEarner.position", **CASCADE)
     expenses = relationship("Expenses", uselist=False, back_populates="portfolio", **CASCADE)
     tax_profile = relationship("TaxProfile", uselist=False, back_populates="portfolio", **CASCADE)
+    kelly_assumptions = relationship("KellyAssumptions", uselist=False, back_populates="portfolio", **CASCADE)
     expense_items = relationship("ExpenseItem", back_populates="portfolio", order_by="ExpenseItem.id", **CASCADE)
     cash_accounts = relationship("CashAccount", back_populates="portfolio", **CASCADE)
     debts = relationship("Debt", back_populates="portfolio", **CASCADE)
@@ -277,6 +278,21 @@ class Goal(Base):
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     category: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
     portfolio = relationship("Portfolio", back_populates="goals")
+
+class KellyAssumptions(Base):
+    """Optional overrides for the Kelly suggestion (Step 10). One row per plan; NULL = use the sourced default."""
+    __tablename__ = "kelly_assumptions"
+    __table_args__ = (
+        CheckConstraint("equity_return IS NULL OR (equity_return >= 0 AND equity_return <= 0.5)", name="return_valid"),
+        CheckConstraint("equity_volatility IS NULL OR (equity_volatility >= 0.02 AND equity_volatility <= 1)", name="vol_valid"),
+        CheckConstraint("risk_free_rate IS NULL OR (risk_free_rate >= 0 AND risk_free_rate <= 0.2)", name="rf_valid"),
+    )
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
+    equity_return: Mapped[float | None] = mapped_column(Rate)
+    equity_volatility: Mapped[float | None] = mapped_column(Rate)
+    risk_free_rate: Mapped[float | None] = mapped_column(Rate)
+    portfolio = relationship("Portfolio", back_populates="kelly_assumptions")
+
 
 class TaxProfile(Base):
     """Inputs the savings cascade needs that aren't stored elsewhere (Step 8). One row per plan.

@@ -65,6 +65,9 @@ RANGES = {
     ("tax_profiles", "age_1"): (14, 120),
     ("tax_profiles", "age_2"): (14, 120),
     ("tax_profiles", "tax_year"): (2000, 2100),
+    ("kelly_assumptions", "equity_return"): (0, 0.5),
+    ("kelly_assumptions", "equity_volatility"): (0.02, 1),
+    ("kelly_assumptions", "risk_free_rate"): (0, 0.2),
 }
 
 # Upper-case enum values are normalised so "401k" and "401K" both work.

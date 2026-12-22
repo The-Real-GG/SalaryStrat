@@ -6,13 +6,18 @@ import streamlit as st
 
 from backend.app.configuration.database import session_scope
 from backend.app.services import analysis_service as svc
+from backend.app.financial_engine import verified_scores as VS
+from backend.app.models import choices as C
+from backend.app.repositories.errors import RepositoryError
 from backend.app.services import budget_service
+from backend.app.services import scoring_service as scoring
 from backend.app.services.errors import IncompleteProfileError
-from frontend import charts, state, theme
+from frontend import agent_panel, charts, kelly_card, state, theme
 from frontend.formatting import CATEGORY_LABELS, PRIORITY_LABELS, money, months, pct, score_badge
 
 uid = state.require_user()
 pid = state.active_portfolio_id()
+agent_panel.mount("dashboard")
 
 SUB_ORDER = ["emergency", "debt", "savings", "retirement", "insurance", "investment"]
 PRIORITY_ICONS = {1: "🔴", 2: "🟠", 3: "🟡", 4: "🟢"}
@@ -32,7 +37,13 @@ def load_dashboard(user_id: int, portfolio_id: int, version: int) -> dict:
         except IncompleteProfileError as exc:
             return {"overview": overview, "problems": exc.problems, "result": None, "history": [], "budget": budget}
         history = svc.get_score_history(db, user_id, portfolio_id)
-    return {"overview": overview, "problems": [], "result": result.to_dict(), "history": history, "budget": budget}
+        benchmark = scoring.run_benchmark(db, user_id, portfolio_id)
+        scores = {"benchmark": benchmark,
+                  "benchmark_history": scoring.benchmark_history(db, user_id, portfolio_id),
+                  "cfpb_history": scoring.wellbeing_history(db, user_id),
+                  "comparison": [r.__dict__ | {"note": r.note} for r in scoring.compare(result.sub_scores, benchmark)]}
+    return {"overview": overview, "problems": [], "result": result.to_dict(), "history": history, "budget": budget,
+            "scores": scores}
 
 
 def details(domains: dict) -> None:
@@ -98,6 +109,122 @@ if result is None:
 
 if not result.get("saved", True):
     st.caption("Your score was calculated, but we couldn't add it to your score history this time.")
+
+METHOD_IDS = [k for k, _ in C.SCORE_METHOD_CHOICES]
+METHOD_LABELS = dict(C.SCORE_METHOD_CHOICES)
+STATUS_TEXT = {"strong": "On target", "ok": "Close", "weak": "Needs attention", "unscored": "Not scored"}
+
+
+def history_chart(history: list[dict], guides: bool, caption: str) -> None:
+    if len(history) < 2:
+        return
+    st.subheader("Score over time")
+    frame = pd.DataFrame({"created_at": [h["created_at"].isoformat() for h in history],
+                          "composite_score": [h["composite_score"] for h in history]})
+    st.altair_chart(charts.score_history_chart(frame, guides=guides), width="stretch", theme=None)
+    st.caption(caption)
+
+
+def comparison_section(rows: list[dict]) -> None:
+    with st.expander("Compare the SalaryStrat score with the Benchmark scorecard"):
+        for r in rows:
+            mine = "not scored" if r["salarystrat"] is None else f"{r['salarystrat']:.0f}"
+            theirs = "not scored" if r["benchmark"] is None else f"{r['benchmark']:.0f}"
+            st.markdown(f"**{theme.esc(r['theme'])}**: SalaryStrat {mine} \u00b7 Benchmark {theirs} \u00b7 {theme.esc(r['note'])}",
+                        unsafe_allow_html=True)
+        st.caption("Bands: 75+ strong, 50-75 close, under 50 weak. The two methods use different targets, so they can differ "
+                   "without either being wrong.")
+
+
+def benchmark_panel(scores: dict) -> None:
+    b = scores["benchmark"]
+    left, right = st.columns([1, 2.6], gap="large")
+    with left.container(key="score_left"):
+        if b["score"] is None:
+            st.markdown('<div class="ss-score-label">Benchmark Scorecard</div><div class="ss-score-value">Not scored</div>',
+                        unsafe_allow_html=True)
+            st.caption("Add more of your finances to score at least one ratio.")
+        else:
+            st.markdown(f'<div class="ss-score-label">Benchmark Scorecard</div>'
+                        f'<div class="ss-score-value">{b["score"]:.1f}/100</div>{theme.plain_bar(b["score"])}'
+                        f'<span class="ss-grade">{theme.esc(b["grade"])}</span>', unsafe_allow_html=True)
+    with right.container(key="score_right"):
+        st.markdown('<div class="ss-score-label" style="margin-bottom:.7rem">Ratios vs. published targets</div>', unsafe_allow_html=True)
+        rows = []
+        for r in b["ratios"]:
+            if r["score"] is None:
+                rows.append(theme.bar(0, r["label"], f"not scored: {r['reason']}", empty=True))
+            else:
+                rows.append(theme.bar(r["score"], r["label"], f"{r['value_text']} \u00b7 target {r['target']}"))
+        st.markdown("".join(rows), unsafe_allow_html=True)
+    with st.expander("How this score is calculated, and where each target comes from"):
+        st.write("Each ratio is scored 0-100 against a published target, and the score is the plain average of the ratios "
+                 "that could be scored. Ratios with missing data are left out, never counted as zero.")
+        for r in b["ratios"]:
+            st.markdown(f"**{theme.esc(r['label'])}**: target {theme.esc(r['target'])}", unsafe_allow_html=True)
+            st.write(f"Published: {r['published']}")
+            st.write(f"Our interpretation: {r['interpretation']}")
+            st.markdown(f"Source: [{r['source']}]({r['url']})")
+    history_chart(scores["benchmark_history"], True, "Benchmark scores only. Dashed lines mark Fair (60), Good (75) and Excellent (90).")
+
+
+def cfpb_panel(scores: dict) -> None:
+    history = scores["cfpb_history"]
+    latest = history[-1] if history else None
+    left, right = st.columns([1, 2.6], gap="large")
+    with left.container(key="score_left"):
+        if latest:
+            st.markdown(f'<div class="ss-score-label">Financial Well-Being</div><div class="ss-score-value">{latest["composite_score"]:.0f}/100</div>'
+                        f'{theme.plain_bar(latest["composite_score"])}<span class="ss-grade">CFPB scale</span>', unsafe_allow_html=True)
+            st.caption(f"Taken {latest['created_at']:%b %d, %Y}")
+        else:
+            st.markdown('<div class="ss-score-label">Financial Well-Being</div><div class="ss-score-value">Not taken</div>', unsafe_allow_html=True)
+    with right.container(key="score_right"):
+        st.write("A 10-question survey from the US Consumer Financial Protection Bureau. It measures how secure and in "
+                 "control you **feel** about money, so it comes from your answers, not from your saved numbers. The CFPB "
+                 "publishes no good-or-bad cut-offs: use it to track your own change over time.")
+        st.markdown(f"[About the scale and its scoring]({VS.CFPB_SOURCE})")
+    with st.expander("Retake the questionnaire" if latest else "Take the questionnaire", expanded=latest is None):
+        with st.form(f"cfpb_form_{pid}_{state.data_version()}"):
+            picks = []
+            for i, (statement, labels, _) in enumerate(VS.CFPB_ITEMS):
+                picks.append(st.radio(f"{i + 1}. {statement}", labels, index=None, horizontal=True, key=f"cfpb_{i}_{state.data_version()}"))
+            submitted = st.form_submit_button("Get my score", type="primary")
+        if submitted:
+            if any(p is None for p in picks):
+                st.error("Answer every question to get a score.")
+            else:
+                choices = [VS.CFPB_ITEMS[i][1].index(p) for i, p in enumerate(picks)]
+                try:
+                    with session_scope() as db:
+                        scoring.save_wellbeing(db, uid, choices)
+                except RepositoryError as exc:
+                    st.error(str(exc))
+                else:
+                    state.flash("success", "Your well-being score was saved.")
+                    state.bump_data_version()
+                    st.rerun()
+        st.caption("Your answers are saved to your account so you can see change over time. Delete your account to remove them.")
+    history_chart(history, False, "Well-being scores only. The CFPB sets no cut-offs.")
+
+
+scores = data["scores"]
+with session_scope() as db:                  # read fresh: the cached data must never pin an old choice
+    scores = {**scores, "preferred": scoring.get_preferred(db, uid)}
+st.radio("Score method", METHOD_IDS, index=METHOD_IDS.index(scores["preferred"]), format_func=METHOD_LABELS.get,
+         horizontal=True, key=f"score_method_{pid}", help="Pick the score to show first. Each method keeps its own history.")
+method = st.session_state[f"score_method_{pid}"]
+if method != scores["preferred"]:
+    with session_scope() as db:
+        scoring.set_preferred(db, uid, method)
+    state.bump_data_version()
+    st.rerun()
+if method != "salarystrat":
+    benchmark_panel(scores) if method == "benchmark" else cfpb_panel(scores)
+    st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
+    comparison_section(scores["comparison"])
+    st.caption("SalaryStrat provides general educational information, not financial, tax or legal advice.")
+    st.stop()
 
 left, right = st.columns([1, 2.6], gap="large")
 with left.container(key="score_left"):
@@ -166,6 +293,11 @@ if len(history) >= 2:
                           "composite_score": [h["composite_score"] for h in shown]})
     st.altair_chart(charts.score_history_chart(frame), width="stretch", theme=None)
     st.caption("Dashed lines mark Fair (60), Good (75) and Excellent (90). Drag or scroll on the chart to move through time.")
+
+comparison_section(scores["comparison"])
+
+st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
+kelly_card.render(uid, pid)
 
 with st.expander("How this was calculated (assumptions)"):
     for line in result["assumptions"]:

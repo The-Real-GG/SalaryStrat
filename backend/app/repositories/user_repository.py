@@ -87,3 +87,13 @@ def delete_user(db: Session, user_id: int) -> None:
     """Permanently deletes the user and (via cascade) all of their financial data."""
     db.delete(get_user(db, user_id))
     db.flush()
+
+def set_preferred_score(db: Session, user_id: int, method: str) -> User:
+    """Which score the dashboard shows first (Step 9). Not part of the editable profile."""
+    from backend.app.models import types as T
+    if method not in T.SCORE_METHODS:
+        raise ValidationError(f"Score method must be one of: {', '.join(sorted(T.SCORE_METHODS))}.")
+    user = get_user(db, user_id)
+    user.preferred_score = method
+    db.flush()
+    return user

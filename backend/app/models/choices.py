@@ -96,3 +96,8 @@ LINK_CATEGORY_CHOICES = [("brokerage", "Brokerage / investing"), ("retirement", 
                          ("hsa", "HSA"), ("bank", "Bank / savings"), ("cd", "CDs / bonds"),
                          ("debt", "Loans & credit cards"), ("insurance", "Insurance"), ("tax", "Taxes"),
                          ("other", "Other")]
+
+
+# ---- Step 9: score methods
+SCORE_METHOD_CHOICES = [("salarystrat", "SalaryStrat score"), ("benchmark", "Benchmark scorecard"),
+                        ("cfpb", "CFPB Financial Well-Being")]

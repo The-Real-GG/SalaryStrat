@@ -7,11 +7,12 @@ from backend.app.models import choices as C
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services import cascade_service as cs
 from backend.app.services import link_service as links
-from frontend import state, theme
+from frontend import agent_panel, state, theme
 from frontend.formatting import money, pct
 
 uid = state.require_user()
 pid = state.active_portfolio_id()
+agent_panel.mount("cascade")
 version = state.data_version()
 
 STATUS_LABEL = {"funded": "Full", "partial": "Partly funded", "skipped": "Nothing left for this yet",

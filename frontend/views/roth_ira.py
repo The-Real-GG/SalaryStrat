@@ -7,10 +7,11 @@ from backend.app.configuration.database import session_scope
 from backend.app.repositories import roth_ira_repository as repo
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services import ira_service
-from frontend import state
+from frontend import agent_panel, state
 from frontend.formatting import money
 
 uid = state.require_user()
+agent_panel.mount("ira")
 version = state.data_version()
 TODAY = datetime.date.today()
 MIN_DATE = datetime.date(1900, 1, 1)

@@ -688,3 +688,86 @@ def test_links_are_private_to_each_user(app_db):
 def test_the_new_page_is_in_the_sidebar(app_db):
     at = open_app(who=claims(1), page="dashboard")
     assert "Next Dollar" in texts(at) or any("Next Dollar" in str(getattr(l, "label", "")) for l in at.get("page_link"))
+
+
+# ------------------------------------------------------------------ Step 9: score methods
+def _method(at):
+    return at.radio(key=next(w.key for w in at.radio if (w.key or "").startswith("score_method_")))
+
+
+def test_score_method_toggle_persists_and_shows_each_panel(app_db):
+    with database.session_scope() as db:
+        uid, pid = seed_demo(db)
+    at = open_app(who=DEMO, page="dashboard")
+    assert _method(at).value == "salarystrat" and "59.7/100" in texts(at)
+    _method(at).set_value("benchmark").run()
+    assert not at.exception, [e.message for e in at.exception]
+    page = texts(at)
+    assert "Benchmark Scorecard" in page and "Emergency savings" in page and "59.7/100" not in page
+    assert any("calculated" in e.label for e in at.expander)
+    from backend.app.services import scoring_service
+    with database.session_scope() as db:
+        assert scoring_service.get_preferred(db, uid) == "benchmark"
+    again = open_app(who=DEMO, page="dashboard")                              # a fresh session opens on the saved choice
+    assert _method(again).value == "benchmark" and "Benchmark Scorecard" in texts(again)
+    _method(again).set_value("salarystrat").run()
+    assert "59.7/100" in texts(again) and not again.exception
+
+
+def test_cfpb_questionnaire_saves_a_score(app_db):
+    with database.session_scope() as db:
+        uid, pid = seed_demo(db)
+    at = open_app(who=DEMO, page="dashboard")
+    _method(at).set_value("cfpb").run()
+    assert not at.exception and "Not taken" in texts(at)
+    press(at, "Get my score")                                                  # nothing answered yet
+    assert "Answer every question" in texts(at)
+    for i, radio in enumerate([r for r in at.radio if (r.key or "").startswith("cfpb_")]):
+        radio.set_value(radio.options[2])
+    press(at, "Get my score")
+    from backend.app.services import scoring_service
+    with database.session_scope() as db:
+        hist = scoring_service.wellbeing_history(db, uid)
+    assert len(hist) == 1 and hist[0]["total"] == 20
+
+
+def test_other_users_do_not_see_my_scores(app_db):
+    with database.session_scope() as db:
+        seed_demo(db)
+    other = open_app(who=claims(7), page="dashboard")
+    assert not other.exception
+    assert not [w for w in other.radio if (w.key or "").startswith("score_method_")]   # nothing to score yet, nothing leaked
+    assert "59.7/100" not in texts(other) and "$142,600" not in texts(other)
+
+
+# ------------------------------------------------------------------ Step 10: Kelly card
+def test_kelly_card_shows_suggestion_and_saves_assumptions(app_db):
+    with database.session_scope() as db:
+        uid, pid = seed_demo(db)
+    at = open_app(who=DEMO, page="dashboard")
+    page = texts(at)
+    assert "Investing: how much in stocks?" in [h.value for h in at.subheader] and "78%" in page
+    assert "maximises long-run growth and is aggressive" in page and "not financial advice" in page
+    labels = " | ".join(e.label for e in at.expander)
+    assert "Assumptions behind this suggestion" in labels and "What if the stock return is different?" in labels
+    ret = next(w for w in at.number_input if w.label == "Expected stock return (%)")
+    ret.set_value(8.0)
+    press(at, "Save assumptions")
+    assert "Assumptions saved." in texts(at) and "your own value for: equity return" in texts(at)
+    from backend.app.services import kelly_service
+    with database.session_scope() as db:
+        assert kelly_service.get_assumptions(db, uid, pid)["equity_return"] == 0.08
+    press(at, "Back to sourced defaults")
+    with database.session_scope() as db:
+        assert kelly_service.get_assumptions(db, uid, pid)["custom"] == []
+
+
+def test_kelly_assumptions_are_not_shared_between_users(app_db):
+    with database.session_scope() as db:
+        uid, pid = seed_demo(db)
+        from backend.app.services import kelly_service
+        kelly_service.save_assumptions(db, uid, pid, equity_return=0.05, equity_volatility=0.3, risk_free_rate=0.03)
+    demo = open_app(who=DEMO, page="dashboard")
+    assert "your own value for" in texts(demo)
+    other = open_app(who=claims(11), page="dashboard")
+    assert not other.exception and "Investing: how much in stocks?" not in [h.value for h in other.subheader]

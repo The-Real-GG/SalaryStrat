@@ -115,6 +115,24 @@ def upsert_tax_profile(db: Session, user_id: int, portfolio_id: int, /, **fields
     return _upsert_one(db, user_id, portfolio_id, TaxProfile, fields)
 
 
+def get_kelly_assumptions(db: Session, user_id: int, portfolio_id: int):
+    from backend.app.models.portfolio import KellyAssumptions
+    get_portfolio(db, user_id, portfolio_id)                   # ownership check
+    return db.get(KellyAssumptions, portfolio_id)
+
+
+def upsert_kelly_assumptions(db: Session, user_id: int, portfolio_id: int, /, **fields):
+    from backend.app.models.portfolio import KellyAssumptions
+    return _upsert_one(db, user_id, portfolio_id, KellyAssumptions, fields)
+
+
+def delete_kelly_assumptions(db: Session, user_id: int, portfolio_id: int) -> None:
+    row = get_kelly_assumptions(db, user_id, portfolio_id)
+    if row is not None:
+        db.delete(row)
+        db.flush()
+
+
 # ------------------------------------------------------------------------------ earners
 MAX_EARNERS = 2
 

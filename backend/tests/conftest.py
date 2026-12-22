@@ -18,6 +18,15 @@ from backend.app.repositories import user_repository as users
 TEST_URL = os.environ.get("TEST_DATABASE_URL")
 
 
+@pytest.fixture(autouse=True)
+def _ignore_real_assistant_secrets(monkeypatch):
+    """Tests must not pick up a real GROQ_API_KEY / AGENT_* from your own .streamlit/secrets.toml (they set them in the
+    environment when they need them)."""
+    from backend.app.configuration import config
+    real = config._secret
+    monkeypatch.setattr(config, "_secret", lambda key: None if key.startswith(("AGENT_", "GROQ_")) else real(key))
+
+
 @pytest.fixture()
 def db():
     if TEST_URL:
