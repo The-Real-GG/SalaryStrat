@@ -32,10 +32,20 @@ def months(value) -> str:
 
 PRIORITY_LABELS = {1: "Critical", 2: "High", 3: "Medium", 4: "Low"}
 CATEGORY_LABELS = {
-    "emergency": "Emergency Reserve", "debt": "Debt Service & Leverage", "savings": "Savings Rate",
-    "retirement": "Retirement Progress", "insurance": "Insurance Protection", "investment": "Investment Allocation",
+    "emergency": "Emergency Savings", "debt": "Debt Load", "savings": "Savings Rate",
+    "retirement": "Retirement Progress", "insurance": "Insurance Protection", "investment": "Investment Mix",
 }
 
 
 def score_badge(score: float) -> str:
     return "🟢" if score >= 75 else "🟡" if score >= 60 else "🔴"
+
+# The analysis stores the engine's own category names; the app shows the plainer labels.
+ENGINE_NAME_LABELS = {"Emergency Reserve": "Emergency Savings", "Debt Service & Leverage": "Debt Load",
+                      "Savings Rate": "Savings Rate", "Retirement Progress": "Retirement Progress",
+                      "Insurance Coverage": "Insurance Protection", "Investment Allocation": "Investment Mix"}
+
+
+def category_display(name: str) -> str:
+    """Friendly label for a stored engine category name (unknown names pass through)."""
+    return ENGINE_NAME_LABELS.get(name, name)

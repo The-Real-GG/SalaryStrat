@@ -5,7 +5,7 @@ from backend.app.configuration.database import session_scope
 from backend.app.financial_engine import kelly as K
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services import kelly_service as ks
-from frontend import charts, state, theme
+from frontend import charts, state, theme, tips
 
 LIMIT_TEXT = {"no_edge": "With these numbers stocks are not expected to beat the risk-free rate, so Kelly suggests none.",
               "leverage": "Kelly suggested more than 100%, which would mean borrowing to invest. We cap it at 100%.",
@@ -25,12 +25,12 @@ def render(uid: int, pid: int) -> None:
     st.subheader("Investing: how much in stocks?")
     left, right = st.columns([1, 2.6], gap="large")
     with left:
-        st.markdown(f'<div class="ss-score-label">Kelly-based stock share</div><div class="ss-score-value">{res["suggested"]:.0%}</div>'
+        st.markdown(f'<div class="ss-score-label">Kelly-based stock share {theme.tip_icon(tips.plain("kelly"))}</div><div class="ss-score-value">{res["suggested"]:.0%}</div>'
                     f'{theme.plain_bar(res["suggested"] * 100)}', unsafe_allow_html=True)
         cur = data["current_equity"]
         st.caption("Your current stock share: " + ("not known yet (add holdings)" if cur is None else f"{cur:.0%}"))
     with right:
-        st.write(f"A {data['risk_tolerance']} investor uses {res['fraction']:.0%} of full Kelly. "
+        st.write(f"A {data['risk_tolerance']} investor uses {res['fraction']:.0%} of full Kelly (the Kelly criterion's growth-maximising share, see Learn). "
                  f"Full Kelly with the assumptions below is {res['full_kelly']:.0%}, so the suggestion is "
                  f"{res['fractional']:.0%} before limits.")
         for key in res["limits"]:
@@ -52,9 +52,12 @@ def render(uid: int, pid: int) -> None:
         st.write("Years until your target retirement age: " + ("unknown (add your age)" if years is None else str(years)))
         with st.form(f"kelly_form_{pid}_{version}"):
             c1, c2, c3 = st.columns(3)
-            ret = c1.number_input("Expected stock return (%)", 0.0, 50.0, round(a["equity_return"] * 100, 2), 0.25, key=f"kelly_ret_{pid}_{version}")
-            vol = c2.number_input("Stock volatility (%)", 2.0, 100.0, round(a["equity_volatility"] * 100, 2), 0.5, key=f"kelly_vol_{pid}_{version}")
-            rf = c3.number_input("Risk-free rate (%)", 0.0, 20.0, round(a["risk_free_rate"] * 100, 2), 0.25, key=f"kelly_rf_{pid}_{version}")
+            ret = c1.number_input("Expected stock return (%)", 0.0, 50.0, round(a["equity_return"] * 100, 2), 0.25, key=f"kelly_ret_{pid}_{version}",
+                                help=tips.tip("expected_return"))
+            vol = c2.number_input("Stock volatility (%)", 2.0, 100.0, round(a["equity_volatility"] * 100, 2), 0.5, key=f"kelly_vol_{pid}_{version}",
+                                help=tips.tip("volatility"))
+            rf = c3.number_input("Risk-free rate (%)", 0.0, 20.0, round(a["risk_free_rate"] * 100, 2), 0.25, key=f"kelly_rf_{pid}_{version}",
+                                help=tips.tip("risk_free_rate"))
             b1, b2 = st.columns(2)
             saved = b1.form_submit_button("Save assumptions", type="primary")
             reset = b2.form_submit_button("Back to sourced defaults")

@@ -7,7 +7,7 @@ from backend.app.configuration.database import session_scope
 from backend.app.repositories import roth_ira_repository as repo
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services import ira_service
-from frontend import agent_panel, state
+from frontend import agent_panel, state, tips
 from frontend.formatting import money
 
 uid = state.require_user()
@@ -32,7 +32,7 @@ def run(action, success: str | None = None) -> None:
 st.title("IRA Tracker")
 state.show_flash()
 st.caption("Track Roth and Traditional IRAs. The annual contribution limit is shared across all your IRAs. "
-           "Roth income-eligibility limits are not modelled.")
+           "Roth IRAs also have income limits, which this page does not check.")
 
 with session_scope() as db:
     iras = repo.list_iras(db, uid)
@@ -41,10 +41,10 @@ with session_scope() as db:
 with st.expander("➕ Add an IRA", expanded=not iras):
     with st.form(f"add_ira_{version}"):
         c1, c2 = st.columns(2)
-        kind = c1.selectbox("Type", ["roth", "traditional"], format_func=str.title)
+        kind = c1.selectbox("Type", ["roth", "traditional"], format_func=str.title, help=tips.tip("roth_traditional"))
         born = c2.date_input("Owner birthdate", value=datetime.date(1990, 1, 1), min_value=MIN_DATE, max_value=TODAY)
         opened = c1.date_input("Account opened", value=datetime.date(2020, 1, 1), min_value=MIN_DATE, max_value=TODAY)
-        contrib = c2.number_input("Contributions balance (what you've put in)", min_value=0.0, step=100.0)
+        contrib = c2.number_input("Contributions balance (what you've put in)", min_value=0.0, step=100.0, help=tips.tip("five_year_rule", "Contributions are the money you put in yourself."))
         earnings = c1.number_input("Earnings balance (growth)", min_value=0.0, step=100.0)
         added = st.form_submit_button("Add IRA", type="primary")
     if added:
@@ -57,10 +57,10 @@ for ira_id, (row, status) in statuses.items():
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total balance", money(status["total_balance"], True))
         m2.metric("Age", f"{status['owner_age']:.1f}")
-        m3.metric("Annual limit", money(status["annual_limit"]))
-        m4.metric("Left to contribute this year", money(status["remaining_this_year"], True))
+        m3.metric("Annual limit", money(status["annual_limit"]), help=tips.tip("contribution_limit"))
+        m4.metric("Left to contribute this year", money(status["remaining_this_year"], True), help=tips.tip("contribution_limit", "This is the shared yearly limit minus what you recorded."))
         st.write(f"Contributions {money(status['contributions_balance'], True)} · Earnings {money(status['earnings_balance'], True)} · "
-                 f"Five-year rule {'met ✅' if status['five_year_rule_met'] else 'not yet met'}")
+                 f"Five-year rule {'met ✅' if status['five_year_rule_met'] else 'not yet met'} (explained in Learn)")
 
         a, b = st.columns(2)
         with a:

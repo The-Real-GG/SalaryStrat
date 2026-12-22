@@ -4,7 +4,7 @@ import streamlit as st
 from frontend import theme
 
 NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"), ("cascade", "Next Dollar"), ("forecast", "Forecast"),
-       ("ira", "IRA Tracker"), ("account", "Account")]
+       ("learn", "Learn"), ("ira", "IRA Tracker"), ("account", "Account")]
 
 
 def render(pages: dict, plans: dict[int, str]) -> None:

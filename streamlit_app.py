@@ -43,6 +43,7 @@ pages = {
     "portfolio": st.Page("frontend/views/portfolio.py", title="My Portfolio", icon="🧾"),
     "cascade": st.Page("frontend/views/cascade.py", title="Next Dollar", icon="🪜"),
     "forecast": st.Page("frontend/views/forecast.py", title="Forecast", icon="🔮"),
+    "learn": st.Page("frontend/views/learn.py", title="Learn", icon="📘"),
     "ira": st.Page("frontend/views/roth_ira.py", title="IRA Tracker", icon="🏦"),
     "account": st.Page("frontend/views/account.py", title="Account", icon="⚙️"),
 }

@@ -12,8 +12,9 @@ from backend.app.repositories.errors import RepositoryError
 from backend.app.services import budget_service
 from backend.app.services import scoring_service as scoring
 from backend.app.services.errors import IncompleteProfileError
-from frontend import agent_panel, charts, kelly_card, state, theme
-from frontend.formatting import CATEGORY_LABELS, PRIORITY_LABELS, money, months, pct, score_badge
+from backend.app.education.why import WHY
+from frontend import agent_panel, charts, kelly_card, state, theme, tips
+from frontend.formatting import CATEGORY_LABELS, category_display, PRIORITY_LABELS, money, months, pct, score_badge
 
 uid = state.require_user()
 pid = state.active_portfolio_id()
@@ -51,13 +52,13 @@ def details(domains: dict) -> None:
     savings, retirement = domains.get("savings", {}), domains.get("retirement", {})
     insurance, investment = domains.get("insurance", {}), domains.get("investment", {})
 
-    st.markdown("**Emergency reserve**")
+    st.markdown("**Emergency savings**")
     st.write(f"{emergency.get('current_months_covered', 0):g} months covered of a {emergency.get('target_months', 0):g}-month target "
              f"({emergency.get('target_source', '')}). Short by {money(emergency.get('shortfall', 0))}; "
              f"at your current surplus that takes {months(emergency.get('months_to_reach_target'))}.")
     st.markdown("**Debt**")
     st.write(f"{money(debt.get('total_debt_balance', 0))} owed, {money(debt.get('total_minimum_payments', 0))}/mo in payments. "
-             f"Debt-to-income {pct(debt.get('dti_ratio'))} of {debt.get('dti_basis', 'gross')} income ({debt.get('dti_status', '')}). "
+             f"Debt payments take {pct(debt.get('dti_ratio'))} of your {debt.get('dti_basis', 'gross')} income, your debt-to-income ratio ({debt.get('dti_status', '')}). "
              f"High-interest balance: {money(debt.get('toxic_balance', 0))}.")
     st.markdown("**Savings**")
     st.write(f"Saving {pct(savings.get('effective_savings_rate'))} of income against a {pct(savings.get('target_savings_rate'))} target "
@@ -94,10 +95,10 @@ overview, result = data["overview"], data["result"]
 st.markdown('<div style="height:.4rem"></div>' + theme.avatar(st.session_state.get("user_picture"), first, 170)
             + '<div style="height:1.4rem"></div>', unsafe_allow_html=True)
 
-stats = [("Net Worth", money(overview["net_worth"])), ("Monthly Surplus", money(overview["monthly_surplus"])),
-         ("Total Assets", money(overview["total_assets"])), ("Total Debt", money(overview["total_debt"]))]
-for column, (label, value) in zip(st.columns(4), stats):
-    column.markdown(theme.stat(label, value), unsafe_allow_html=True)
+stats = [("Net Worth", money(overview["net_worth"]), "net_worth"), ("Monthly Surplus", money(overview["monthly_surplus"]), "monthly_surplus"),
+         ("Total Assets", money(overview["total_assets"]), "assets"), ("Total Debt", money(overview["total_debt"]), "debt")]
+for column, (label, value, key) in zip(st.columns(4), stats):
+    column.markdown(theme.stat(label, value, tips.plain(key)), unsafe_allow_html=True)
 st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
 
 if result is None:
@@ -212,7 +213,9 @@ scores = data["scores"]
 with session_scope() as db:                  # read fresh: the cached data must never pin an old choice
     scores = {**scores, "preferred": scoring.get_preferred(db, uid)}
 st.radio("Score method", METHOD_IDS, index=METHOD_IDS.index(scores["preferred"]), format_func=METHOD_LABELS.get,
-         horizontal=True, key=f"score_method_{pid}", help="Pick the score to show first. Each method keeps its own history.")
+         horizontal=True, key=f"score_method_{pid}",
+         help=tips.tip("financial_health_score", "The Benchmark scorecard compares simple ratios with published targets. Well-Being is a short survey about how you feel "
+                                                 "about money. Pick the score to show first. Each method keeps its own history."))
 method = st.session_state[f"score_method_{pid}"]
 if method != scores["preferred"]:
     with session_scope() as db:
@@ -228,7 +231,7 @@ if method != "salarystrat":
 
 left, right = st.columns([1, 2.6], gap="large")
 with left.container(key="score_left"):
-    st.markdown(f'<div class="ss-score-label">Financial Health Score</div>'
+    st.markdown(f'<div class="ss-score-label">Financial Health Score {theme.tip_icon(tips.plain("financial_health_score"))}</div>'
                 f'<div class="ss-score-value">{result["composite_score"]:.1f}/100</div>'
                 f'{theme.plain_bar(result["composite_score"])}'
                 f'<span class="ss-grade">{theme.esc(result["grade"])}</span>', unsafe_allow_html=True)
@@ -237,8 +240,8 @@ with left.container(key="score_left"):
             svc.run_analysis(db, uid, pid, force=True)
         state.bump_data_version()
         st.rerun()
-    st.markdown(f'<div class="ss-risk-label">Biggest Risk:</div><div class="ss-risk-value">'
-                f'{theme.esc(result["primary_bottleneck"])}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="ss-risk-label">Biggest Risk: {theme.tip_icon(tips.plain("points_lost"))}</div><div class="ss-risk-value">'
+                f'{theme.esc(category_display(result["primary_bottleneck"]))}</div>', unsafe_allow_html=True)
 with right.container(key="score_right"):
     st.markdown('<div class="ss-score-label" style="margin-bottom:.7rem">Score Breakdown</div>', unsafe_allow_html=True)
     rows = []
@@ -246,10 +249,16 @@ with right.container(key="score_right"):
         label = CATEGORY_LABELS[key]
         if key in result["sub_scores"]:
             score = result["sub_scores"][key]
-            rows.append(theme.bar(score, label, f"{score:.0f}/100 \u00b7 costs {result['points_lost'].get(key, 0.0):.1f} pts"))
+            rows.append(theme.bar(score, label, f"{score:.0f}/100 \u00b7 costs {result['points_lost'].get(key, 0.0):.1f} pts",
+                                  tip=WHY[key].measures))
         else:
-            rows.append(theme.bar(0, label, f"not scored: {result['unscored'].get(key, 'not enough data')}", empty=True))
+            rows.append(theme.bar(0, label, f"not scored: {result['unscored'].get(key, 'not enough data')}", empty=True, tip=WHY[key].measures))
     st.markdown("".join(rows), unsafe_allow_html=True)
+    with st.expander("Why these scores? What each one means"):
+        tips.why_box("composite")
+        for key in SUB_ORDER:
+            st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
+            tips.why_box(key)
 
 budget = data["budget"]
 if budget["has_income"] and budget["has_items"]:
@@ -267,7 +276,7 @@ st.subheader("Your action plan")
 plan = result["plan_summary"]
 if plan:
     st.write(f"Monthly surplus: **{money(plan.get('monthly_surplus', 0), True)}** · assigned below: "
-             f"**{money(plan.get('total_allocated', 0), True)}** · still unfunded: **{money(plan.get('unfunded_monthly_needs', 0), True)}**")
+             f"**{money(plan.get('total_allocated', 0), True)}** · not yet covered: **{money(plan.get('unfunded_monthly_needs', 0), True)}**")
 if not result["recommendations"]:
     st.success("Nothing urgent. You're in good shape.")
 for action in result["recommendations"]:

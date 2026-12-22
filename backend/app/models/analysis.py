@@ -48,3 +48,16 @@ class AgentUsage(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     questions: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class LessonProgress(Base):
+    """One lesson a person has finished on the Learn roadmap (Step 14). Only progress is stored, never answers."""
+    __tablename__ = "lesson_progress"
+    __table_args__ = (CheckConstraint("best_score >= 0 AND best_score <= 100 AND attempts >= 1 AND xp >= 0",
+                                      name="values_valid"),)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    best_score: Mapped[int] = mapped_column(Integer, nullable=False)          # percent of questions answered right first time
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")   # points earned, once per lesson
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

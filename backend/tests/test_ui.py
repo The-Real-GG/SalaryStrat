@@ -170,7 +170,7 @@ def test_dashboard_title_and_side_panel(app_db):
     assert at.title[0].value == "Sam\u2019s Dashboard"
     panel = " ".join(m.value for m in at.sidebar.markdown)
     assert "Sam<br>Lee" in panel and [p.label for p in at.sidebar.page_link] == (
-        ["Dashboard", "My Portfolio", "Next Dollar"] + (["Forecast"] if '"forecast"' in open(APP).read() else []) + ["IRA Tracker", "Account"])
+        ["Dashboard", "My Portfolio", "Next Dollar"] + (["Forecast"] if '"forecast"' in open(APP).read() else []) + (["Learn"] if '"learn"' in open(APP).read() else []) + ["IRA Tracker", "Account"])
     assert pick(at.sidebar.selectbox, "Plan")
 
 
@@ -250,7 +250,7 @@ def test_emergency_target_zero_means_automatic(app_db):
 def test_profile_dropdowns_show_friendly_labels(app_db):
     at = open_app(who=claims(1), page="portfolio")
     assert "Self-employed" in pick(at.selectbox, "Employment status").options
-    assert "Moderate" in pick(at.selectbox, "Investing style").options
+    assert "Moderate" in pick(at.selectbox, "Investing style (risk tolerance)").options
 
 
 # ------------------------------------------------------------------- the add-a-row forms

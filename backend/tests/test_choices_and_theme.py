@@ -117,6 +117,6 @@ def test_tab_icon_prefers_icon_app_and_falls_back(monkeypatch, tmp_path):
 
 def test_sidebar_nav_has_no_emojis_and_is_centered():
     from frontend import sidebar
-    assert [label for _, label in sidebar.NAV] == ["Dashboard", "My Portfolio", "Next Dollar", "Forecast", "IRA Tracker", "Account"]
+    assert [label for _, label in sidebar.NAV] == ["Dashboard", "My Portfolio", "Next Dollar", "Forecast", "Learn", "IRA Tracker", "Account"]
     css = theme._css()
     assert "stIconEmoji" in css and "display: none" in css and "justify-content: center !important" in css

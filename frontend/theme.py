@@ -152,6 +152,69 @@ section[data-testid="stSidebar"][aria-expanded="true"] {{ width: 300px !importan
 .ss-bar-row {{ margin: 0 0 1.15rem 0; }}
 .ss-bar-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .25rem; font-size: 1.1rem; color: var(--ink) !important; }}
 .ss-bar-meta {{ font-size: .9rem; color: rgba(17,17,17,.7) !important; white-space: nowrap; }}
+.ss-tip {{ position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem;
+  margin-left: .3rem; border: 1px solid var(--ink); border-radius: 50%; font-size: .68rem; line-height: 1; color: var(--ink);
+  opacity: .6; cursor: help; vertical-align: middle; font-family: inherit; }}
+.ss-tip:hover, .ss-tip:focus {{ opacity: 1; outline: none; }}
+.ss-tip:hover::after, .ss-tip:focus::after {{ content: attr(data-tip); position: absolute; left: -.4rem; top: 1.5rem; z-index: 60; width: max-content;
+  max-width: min(280px, 70vw); padding: .55rem .7rem; background: #fff; color: var(--ink); border: 1px solid var(--ink); border-radius: 8px;
+  font-size: .82rem; font-weight: 400; line-height: 1.35; text-align: left; white-space: normal; box-shadow: 0 4px 14px rgba(0,0,0,.18); }}
+/* ---------- Learn roadmap ---------- */
+.ss-level {{ background: #fff; border: 2px solid var(--ink); border-radius: 20px; padding: 1rem 1.3rem; margin: .4rem 0 1rem 0; }}
+.ss-level-num {{ font-size: 1.7rem; }}
+.ss-level-name {{ font-size: 1.15rem; color: var(--teal) !important; margin-left: .4rem; }}
+.ss-xpbar {{ height: 14px; border-radius: 999px; background: rgba(50,173,163,.28); overflow: hidden; margin: .5rem 0 .35rem 0; }}
+.ss-xpfill {{ height: 100%; background: var(--orange); border-radius: 999px; }}
+.ss-level-meta {{ font-size: .92rem; color: rgba(17,17,17,.75) !important; }}
+.ss-unit {{ display: flex; align-items: center; gap: 1rem; border-radius: 20px; padding: .9rem 1.3rem; margin: 2.2rem 0 .8rem 0; }}
+.ss-unit.teal {{ background: var(--mint); }}
+.ss-unit.gold {{ background: #f6d79a; }}
+.ss-unit.coral {{ background: #f4bfb1; }}
+.ss-unit-icon {{ font-size: 2.2rem; line-height: 1; }}
+.ss-unit-title {{ font-size: 1.35rem; color: var(--ink) !important; }}
+.ss-unit-blurb {{ font-size: .95rem; color: rgba(17,17,17,.8) !important; }}
+.ss-unit-count {{ margin-left: auto; font-size: 1.2rem; color: var(--ink) !important; }}
+.ss-unit-badge {{ font-size: .75rem; background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: .05rem .55rem; margin-left: .4rem; vertical-align: middle; }}
+/* collapsible units (Step 14b): the expander header is styled like the old unit banner */
+[class*="st-key-unitbox_"] {{ margin: 1rem 0 .4rem 0; }}
+[class*="st-key-unitbox_"] [data-testid="stExpander"] {{ border: 0 !important; background: transparent !important; }}
+[class*="st-key-unitbox_"] [data-testid="stExpander"] details {{ border: 0 !important; background: transparent !important; }}
+[class*="st-key-unitbox_"] summary {{ border-radius: 20px; padding: .9rem 1.3rem !important; cursor: pointer; }}
+[class*="st-key-unitbox_"] summary p {{ font-size: 1.35rem !important; color: var(--ink) !important; }}
+[class*="st-key-unitbox_"] summary:hover {{ filter: brightness(.97); }}
+[class*="st-key-unitbox_"] details[open] > summary {{ border-bottom: 0 !important; opacity: 1 !important; }}
+[class*="st-key-unitbox_teal_"] summary, [class*="st-key-unitbox_teal_"] details[open] > summary {{ background: var(--mint) !important; }}
+[class*="st-key-unitbox_gold_"] summary, [class*="st-key-unitbox_gold_"] details[open] > summary {{ background: #f6d79a !important; }}
+[class*="st-key-unitbox_coral_"] summary, [class*="st-key-unitbox_coral_"] details[open] > summary {{ background: #f4bfb1 !important; }}
+[class*="st-key-unitbox_"] .ss-unit-blurb {{ margin: .6rem 0 .8rem 0; text-align: center; }}
+/* calculator pop-up */
+.ss-calc-expr {{ min-height: 1.5rem; text-align: right; font-size: 1.05rem; color: rgba(17,17,17,.65) !important; word-break: break-all; }}
+.ss-calc-out {{ min-height: 2.6rem; text-align: right; font-size: 2.1rem; line-height: 1.2; color: var(--ink) !important;
+  background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: .2rem .8rem; margin: .2rem 0 .8rem 0; word-break: break-all; }}
+.st-key-calc_pad button {{ min-height: 3rem; border-radius: 14px !important; border: 2px solid var(--ink) !important; background: #fff !important; color: var(--ink) !important; }}
+.st-key-calc_pad button p {{ font-size: 1.3rem !important; color: var(--ink) !important; }}
+.st-key-calc_pad button[kind="primary"] {{ background: var(--orange) !important; border-color: var(--orange) !important; }}
+.st-key-calc_pad button[kind="primary"] p {{ color: #fff !important; }}
+[class*="st-key-node_"] {{ align-items: center; }}
+[class*="st-key-node_"] [data-testid="stButton"] {{ display: flex; justify-content: center; }}
+[class*="st-key-node_"] button {{ width: 74px !important; height: 74px !important; min-height: 74px !important; border-radius: 50% !important;
+  font-size: 1.6rem !important; padding: 0 !important; border: 3px solid var(--teal) !important; background: #fff !important; color: var(--ink) !important;
+  box-shadow: 0 5px 0 rgba(17,17,17,.18); transition: transform .08s; }}
+[class*="st-key-node_"] button p {{ font-size: 1.7rem !important; line-height: 1 !important; margin: 0 !important; }}
+[class*="st-key-node_"] button:hover {{ transform: translateY(-2px); }}
+[class*="st-key-node_"] button:active {{ transform: translateY(3px); box-shadow: 0 2px 0 rgba(17,17,17,.18); }}
+[class*="st-key-node_done_"] button {{ background: var(--teal) !important; color: #fff !important; }}
+[class*="st-key-node_done_"] button p {{ color: #fff !important; }}
+[class*="st-key-node_next_"] button {{ background: var(--orange) !important; border-color: var(--orange) !important; color: #fff !important;
+  box-shadow: 0 0 0 8px rgba(234,155,27,.25), 0 5px 0 rgba(17,17,17,.18); }}
+[class*="st-key-node_next_"] button p {{ color: #fff !important; }}
+.ss-node-title {{ text-align: center; font-size: .95rem; line-height: 1.25; margin: .35rem 0 .2rem 0; color: var(--ink) !important; }}
+.ss-node-title span {{ display: block; font-size: .8rem; color: rgba(17,17,17,.65) !important; }}
+.ss-lesson-title {{ font-size: 1.6rem; margin: .4rem 0 .6rem 0; color: var(--ink) !important; }}
+.ss-qprompt {{ font-size: 1.25rem; margin-bottom: .8rem; color: var(--ink) !important; }}
+.ss-xpgain {{ display: inline-block; font-size: 1.6rem; background: var(--orange); color: #fff !important; border-radius: 999px; padding: .15rem 1rem; margin: .3rem 0 .8rem 0; }}
+.ss-az {{ letter-spacing: .25rem; margin: .2rem 0 .6rem 0; }}
+.ss-az-letter {{ font-size: 1.5rem; margin: .9rem 0 .3rem 0; color: var(--teal); }}
 .ss-risk-label {{ font-size: 1.05rem; margin-top: .9rem; color: var(--ink) !important; }}
 .ss-risk-value {{ font-size: 1.15rem; color: var(--ink) !important; line-height: 1.3; }}
 .st-key-score_left {{ border-right: 3px solid var(--ink); padding-right: 1.4rem; align-self: flex-start; }}
@@ -228,11 +291,17 @@ def avatar(url: str | None, name: str | None, size: int) -> str:
     return f'<div class="ss-avatar" style="width:{size}px;height:{size}px">{inner}</div>'
 
 
-def bar(percent: float, label: str, meta: str = "", empty: bool = False) -> str:
+def tip_icon(text: str) -> str:
+    """A small '?' that explains itself on hover, keyboard focus or tap (pure CSS, no script)."""
+    return f'<span class="ss-tip" tabindex="0" role="note" aria-label="{esc(text)}" data-tip="{esc(text)}">?</span>'
+
+
+def bar(percent: float, label: str, meta: str = "", empty: bool = False, tip: str = "") -> str:
     pct = max(0.0, min(100.0, percent))
     track = "ss-bar ss-bar-empty" if empty else "ss-bar"
     fill = "" if empty else f'<div class="ss-bar-fill" style="width:{pct:.1f}%"></div>'
-    return (f'<div class="ss-bar-row"><div class="ss-bar-head"><span>{esc(label)}</span>'
+    mark = f" {tip_icon(tip)}" if tip else ""
+    return (f'<div class="ss-bar-row"><div class="ss-bar-head"><span>{esc(label)}{mark}</span>'
             f'<span class="ss-bar-meta">{esc(meta)}</span></div><div class="{track}">{fill}</div></div>')
 
 
@@ -241,5 +310,6 @@ def plain_bar(percent: float) -> str:
             f'style="width:{max(0.0, min(100.0, percent)):.1f}%"></div></div>')
 
 
-def stat(label: str, value: str) -> str:
-    return f'<div class="ss-stat-label">{esc(label)}</div><div class="ss-stat-value">{esc(value)}</div>'
+def stat(label: str, value: str, tip: str = "") -> str:
+    mark = f" {tip_icon(tip)}" if tip else ""
+    return f'<div class="ss-stat-label">{esc(label)}{mark}</div><div class="ss-stat-value">{esc(value)}</div>'

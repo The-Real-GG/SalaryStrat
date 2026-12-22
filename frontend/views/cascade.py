@@ -7,7 +7,7 @@ from backend.app.models import choices as C
 from backend.app.repositories.errors import RepositoryError
 from backend.app.services import cascade_service as cs
 from backend.app.services import link_service as links
-from frontend import agent_panel, state, theme
+from frontend import agent_panel, state, theme, tips
 from frontend.formatting import money, pct
 
 uid = state.require_user()
@@ -15,6 +15,8 @@ pid = state.active_portfolio_id()
 agent_panel.mount("cascade")
 version = state.data_version()
 
+STEP_TERM = {"match": "employer_match", "debt": "high_interest_debt", "hsa": "hsa", "roth_ira": "roth_traditional",
+             "backdoor_roth": "backdoor_roth", "k401": "workplace_plan"}
 STATUS_LABEL = {"funded": "Full", "partial": "Partly funded", "skipped": "Nothing left for this yet",
                 "not_eligible": "Not available to you yet"}
 
@@ -42,7 +44,8 @@ def step_card(step, saved_links) -> None:
     title = step.title if step.owner == "Household" else f"{step.title} · {step.owner}"
     with st.container(border=True):
         left, right = st.columns([3, 1])
-        left.markdown(f"**{theme.esc(title)}**")
+        mark = f" {theme.tip_icon(tips.plain(STEP_TERM[step.key]))}" if step.key in STEP_TERM else ""
+        left.markdown(f"**{theme.esc(title)}**{mark}", unsafe_allow_html=True)
         right.markdown(f"<div style='text-align:right'>{theme.esc(money(step.monthly, True))} / month</div>", unsafe_allow_html=True)
         if step.annual_limit:
             used = min(100.0, step.annual / step.annual_limit * 100) if step.annual_limit else 0
@@ -74,16 +77,16 @@ def plan_tab(view, saved_links) -> None:
     result = view.result
     amount = st.number_input("How much can you save each month?", min_value=0.0, max_value=1_000_000.0, step=50.0,
                              value=float(view.default_monthly), key=f"cascade_amount_{pid}_{version}",
-                             help="Your budget suggests this amount: take-home pay minus needs and wants. Change it to see "
-                                  "how a different amount would be split.")
+                             help=tips.tip("monthly_surplus", "Your budget suggests this amount: take-home pay minus needs and wants. Change it to see "
+                                                  "how a different amount would be split."))
     if abs(amount - view.default_monthly) > 0.005:
         view, saved_links = load(uid, pid, version, float(amount))
         result = view.result
     st.caption(f"Your budget leaves {money(view.default_monthly, True)} a month for saving. Each step below fills up before the next one starts.")
     c1, c2, c3 = st.columns(3)
-    c1.markdown(theme.stat("Employer match", money(result.match_annual) + "/yr"), unsafe_allow_html=True)
-    c2.markdown(theme.stat("Income tax saved", money(result.tax_saved_annual) + "/yr"), unsafe_allow_html=True)
-    c3.markdown(theme.stat("Tax bracket", pct(result.marginal_rate, 0)), unsafe_allow_html=True)
+    c1.markdown(theme.stat("Employer match", money(result.match_annual) + "/yr", tips.plain("employer_match")), unsafe_allow_html=True)
+    c2.markdown(theme.stat("Income tax saved", money(result.tax_saved_annual) + "/yr", tips.plain("pre_tax_contribution")), unsafe_allow_html=True)
+    c3.markdown(theme.stat("Tax bracket", pct(result.marginal_rate, 0), tips.plain("marginal_rate")), unsafe_allow_html=True)
     st.markdown('<hr class="ss-rule-thin">', unsafe_allow_html=True)
     for step in result.steps:
         step_card(step, saved_links)
@@ -110,8 +113,9 @@ def profile_tab(view) -> None:
         year_pick = a.selectbox("Tax year", year_labels, index=0 if prof.tax_year_setting is None else
                                 year_labels.index(str(prof.tax_year_setting)) if str(prof.tax_year_setting) in year_labels else 0)
         state_pct = b.number_input("State income tax rate (%)", min_value=0.0, max_value=20.0, step=0.5,
-                                   value=round(prof.state_rate * 100, 2), help="One flat percentage. Use 0 if your state has no income tax.")
-        hsa = c.selectbox("Health plan", hsa_ids, index=hsa_ids.index(prof.hsa_coverage), format_func=dict(C.HSA_COVERAGE_CHOICES).get)
+                                   value=round(prof.state_rate * 100, 2), help="One flat percentage for your state's income tax. Use 0 if your state has none.")
+        hsa = c.selectbox("Health plan", hsa_ids, index=hsa_ids.index(prof.hsa_coverage), format_func=dict(C.HSA_COVERAGE_CHOICES).get,
+                          help=tips.tip("hsa", "Pick the kind of high-deductible plan you have, or None."))
         fields = {}
         for e in prof.earners:
             st.markdown(f"**{theme.esc(e.name)}**")
@@ -121,17 +125,18 @@ def profile_tab(view) -> None:
                                        placeholder=str(e.age) if e.age else "", key=f"tp_age_{i}_{version}")
             plan_choice = cols[1].selectbox("Workplace plan", plan_options, key=f"tp_plan_{i}_{version}",
                                             index=0 if "has_plan" in e.auto else (1 if e.has_plan else 2),
-                                            help="A 401(k), 403(b), 457 or TSP at work.")
+                                            help=tips.tip("workplace_plan"))
             rate = cols[2].number_input("Match: cents per $1", min_value=0.0, max_value=500.0, step=5.0,
                                         value=None if "match_rate" in e.auto else round(e.match_rate * 100, 2),
                                         placeholder=f"{e.match_rate * 100:.0f}", key=f"tp_rate_{i}_{version}",
-                                        help="50 means the employer adds 50 cents for every dollar you put in.")
+                                        help=tips.tip("employer_match", "50 means the employer adds 50 cents for every dollar you put in."))
             cap = cols[3].number_input("Match up to (% of pay)", min_value=0.0, max_value=100.0, step=0.5,
                                        value=None if "match_cap" in e.auto else round(e.match_cap * 100, 2),
-                                       placeholder=f"{e.match_cap * 100:.1f}", key=f"tp_cap_{i}_{version}")
+                                       placeholder=f"{e.match_cap * 100:.1f}", key=f"tp_cap_{i}_{version}", help=tips.tip("match_limit"))
             deferral = cols[4].number_input("You contribute now ($/mo)", min_value=0.0, step=25.0,
                                             value=None if "deferral" in e.auto else e.deferral_monthly,
-                                            placeholder=f"{e.deferral_monthly:.0f}", key=f"tp_def_{i}_{version}")
+                                            placeholder=f"{e.deferral_monthly:.0f}", key=f"tp_def_{i}_{version}",
+                                            help=tips.tip("pre_tax_contribution", "How much you put into your workplace plan each month."))
             fields.update({f"age_{i}": None if age is None else int(age),
                            f"has_plan_{i}": {"Use my plan data": None, "Yes": True, "No": False}[plan_choice],
                            f"match_rate_{i}": None if rate is None else rate / 100,
@@ -188,7 +193,8 @@ def links_tab(saved_links) -> None:
 
 st.title("Next Dollar")
 state.show_flash()
-st.caption("Where each extra dollar of savings does the most good, in order: employer match, high-interest debt, HSA, IRA, 401(k), then everything else.")
+st.caption("Where each extra dollar of savings does the most good, in order: employer match, high-interest debt, HSA, IRA, 401(k), then everything else. "
+           "Hover the ? next to a step for what it means; the full list is in Learn.")
 view, saved_links = load(uid, pid, version, None)
 # key + on_change keep the chosen tab after a save (otherwise every save would jump back to the first tab)
 tab_plan, tab_profile, tab_links = st.tabs(["Your plan", "Tax profile", "My links"], key="cascade_tab", on_change="rerun")

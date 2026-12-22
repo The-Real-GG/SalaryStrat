@@ -9,7 +9,7 @@ from backend.app.repositories.errors import RepositoryError
 from backend.app.services import budget, budget_service, income_service
 from backend.app.services import salary
 from backend.app.services.portfolio_service import SyncError, SyncResult, sync_holdings, sync_items
-from frontend import agent_panel, state, tables, theme
+from frontend import agent_panel, state, tables, theme, tips
 from frontend.formatting import money, pct
 from frontend.tables import Col
 
@@ -27,58 +27,59 @@ PAY_BASIS = dict(C.PAY_BASIS_CHOICES)
 EXPENSE_COLS = [
     Col("name", "What it's for", "text"),
     Col("category", "Category", "select", C.EXPENSE_CATEGORY_CHOICES,
-        help="Housing means rent, or property tax / HOA / maintenance if you own your home. Your mortgage goes on the Debts tab."),
+        help="Housing means rent, or property tax, homeowners association (HOA) fees and upkeep if you own your home. Your mortgage goes on the Debts tab."),
     Col("bucket", "Need or want", "select", C.BUDGET_BUCKET_CHOICES,
-        help="Needs are things you must pay to live and work (rent, groceries, insurance). Wants are the rest."),
+        help=tips.tip("needs_wants")),
     Col("kind", "Fixed or flexible", "select", C.EXPENSE_KIND_CHOICES,
-        help="Fixed costs are the same every month (rent, insurance). Flexible ones vary and are easier to change (food, fun)."),
+        help=tips.tip("fixed_flexible")),
     Col("amount", "Amount", "money"),
     Col("frequency", "How often", "select", C.EXPENSE_FREQUENCY_CHOICES, help="Yearly and quarterly bills are converted to a monthly cost."),
 ]
 CASH_COLS = [
     Col("name", "Account name", "text"),
-    Col("account_type", "Type", "select", C.CASH_ACCOUNT_CHOICES),
+    Col("account_type", "Type", "select", C.CASH_ACCOUNT_CHOICES, help=tips.tip("cash_accounts")),
     Col("balance", "Balance", "money"),
-    Col("interest_rate", "Interest rate (APY %)", "percent"),
+    Col("interest_rate", "Interest rate (APY %)", "percent", help=tips.tip("apy")),
     Col("monthly_contribution", "Monthly deposit", "money"),
-    Col("purpose", "Purpose", "select", C.CASH_PURPOSE_CHOICES, help="Pick 'Health / medical costs' for money set aside for medical bills."),
+    Col("purpose", "Purpose", "select", C.CASH_PURPOSE_CHOICES, help="Pick 'Health / medical costs' for money set aside for medical bills. 'Emergency fund' counts toward your emergency savings score."),
 ]
 DEBT_COLS = [
     Col("name", "Debt name", "text"),
     Col("debt_type", "Type", "select", C.DEBT_CHOICES),
     Col("balance", "Balance owed", "money"),
-    Col("apr", "APR %", "percent", help="Annual interest rate, e.g. 23.99"),
-    Col("minimum_payment", "Minimum monthly payment", "money"),
+    Col("apr", "APR %", "percent", help=tips.tip("apr", "Example: 23.99.")),
+    Col("minimum_payment", "Minimum monthly payment", "money", help=tips.tip("minimum_payment")),
     Col("remaining_term_months", "Months remaining", "int", help="Optional", optional=True),
-    Col("is_variable_rate", "Variable rate", "bool"),
+    Col("is_variable_rate", "Variable rate", "bool", help=tips.tip("variable_rate")),
 ]
 ACCOUNT_COLS = [
     Col("name", "Account name", "text"),
-    Col("account_type", "Type", "select", C.INVESTMENT_ACCOUNT_CHOICES),
+    Col("account_type", "Type", "select", C.INVESTMENT_ACCOUNT_CHOICES,
+        help=tips.tip("workplace_plan", "IRAs, Roth accounts, HSAs, 529 plans and brokerage accounts are explained in Learn.")),
     Col("balance", "Balance", "money"),
     Col("monthly_contribution", "Your monthly contribution", "money"),
-    Col("employer_match_rate", "Employer match %", "percent", help="50 = employer adds 50\u00a2 for each $1 you contribute"),
-    Col("employer_match_cap", "Match limit (% of salary)", "percent", help="e.g. 6 = match applies to the first 6% of your salary"),
+    Col("employer_match_rate", "Employer match %", "percent", help=tips.tip("employer_match", "Enter 50 if your employer adds 50 cents for each $1 you put in.")),
+    Col("employer_match_cap", "Match limit (% of salary)", "percent", help=tips.tip("match_limit", "Enter 6 if the match covers the first 6% of your salary.")),
 ]
 HOLDING_COLS = [
     Col("name", "Holding", "text"),
     Col("ticker", "Ticker", "text"),
     Col("value", "Value", "money"),
-    Col("category", "Asset class", "select", C.HOLDING_CHOICES),
-    Col("is_diversified", "Diversified fund", "bool", help="Tick for index funds, ETFs and mutual funds. Leave unticked for an individual company's stock."),
-    Col("is_employer_stock", "Employer stock", "bool"),
+    Col("category", "Asset class", "select", C.HOLDING_CHOICES, help=tips.tip("stocks_bonds")),
+    Col("is_diversified", "Diversified fund", "bool", help=tips.tip("fund_types", "Tick for these. Leave unticked for an individual company's stock.")),
+    Col("is_employer_stock", "Employer stock", "bool", help=tips.tip("concentration")),
 ]
 INSURANCE_COLS = [
     Col("name", "Policy name", "text"),
     Col("insurance_type", "Type", "select", C.INSURANCE_CHOICES),
-    Col("coverage_amount", "Coverage ($)", "money", help="Life: death benefit. Disability: the MONTHLY benefit. Health: leave 0."),
+    Col("coverage_amount", "Coverage ($)", "money", help=tips.tip("insurance_coverage", "Life: the death benefit. Disability: the MONTHLY benefit. Health: leave 0.")),
     Col("premium", "Premium", "money"),
     Col("premium_frequency", "Premium paid", "select", C.PREMIUM_FREQUENCY_CHOICES),
-    Col("deductible", "Deductible", "money", help="For health insurance this is used as your out-of-pocket exposure."),
+    Col("deductible", "Deductible", "money", help=tips.tip("health_insurance", "For health insurance this is used as your out-of-pocket exposure.")),
     Col("employer_provided", "Through employer", "bool"),
 ]
 PRETAX_COLS = [
-    Col("name", "Deduction", "text"),
+    Col("name", "Deduction", "text", help=tips.tip("pre_tax_contribution")),
     Col("monthly_amount", "Monthly amount", "money"),
     Col("category", "Category", "select", C.PRETAX_CHOICES),
 ]
@@ -86,7 +87,7 @@ ASSET_COLS = [
     Col("name", "Asset", "text"),
     Col("asset_type", "Type", "select", C.ASSET_CHOICES),
     Col("current_value", "Current value", "money"),
-    Col("associated_debt", "Debt against it", "money"),
+    Col("associated_debt", "Debt against it", "money", help="What you still owe on it, such as the mortgage on a home."),
 ]
 GOAL_COLS = [
     Col("name", "Goal", "text"),
@@ -167,16 +168,17 @@ with tabs[0]:
                                   index=list(EMPLOYMENT).index(plan.employment_status) if plan.employment_status in EMPLOYMENT else 0)
         stability = c4.selectbox("Income stability", list(STABILITY), format_func=STABILITY.get,
                                  index=list(STABILITY).index(plan.job_stability),
-                                 help="Sizes your emergency fund: 6 months if stable, 7.5 if variable, 9 if unstable or self-employed.")
-        risk = c3.selectbox("Investing style", list(RISK), format_func=RISK.get, index=list(RISK).index(plan.risk_tolerance))
+                                 help=tips.tip("emergency_fund", "Your income stability sets the target: 6 months if stable, 7.5 if variable, 9 if unstable or self-employed."))
+        risk = c3.selectbox("Investing style (risk tolerance)", list(RISK), format_func=RISK.get, index=list(RISK).index(plan.risk_tolerance),
+                           help=tips.tip("risk_tolerance"))
         dependents = c4.number_input("People who depend on your income", min_value=0, max_value=30, value=int(plan.dependents))
         retire_age = c3.number_input("Target retirement age", min_value=30, max_value=100, value=int(plan.target_retirement_age))
         emergency = c4.number_input("Emergency fund target (months, 0 = automatic)", min_value=0.0, max_value=60.0, step=0.5,
                                     value=float(plan.target_emergency_months or 0.0),
-                                    help="Leave at 0 and we'll recommend a size based on your income stability.")
+                                    help=tips.tip("emergency_fund", "Leave at 0 and we'll recommend a size based on your income stability."))
         desired = st.number_input("Desired retirement spending per year (0 = automatic)", min_value=0.0, step=1000.0,
                                   value=float(plan.desired_annual_retirement_expenses or 0.0),
-                                  help="Automatic assumes you'll want 80% of your current gross income.")
+                                  help=tips.tip("nest_egg", "Leave at 0 for automatic: 80% of your current gross income."))
         submitted = st.form_submit_button("Save profile & plan", type="primary")
     if submitted:
         def _save_profile(db):
@@ -250,13 +252,13 @@ def income_summary(h: income_service.HouseholdIncome) -> None:
     for col, e in zip(cols, h.earners):
         with col:
             st.caption(e.display_name)
-            st.metric("Gross per year", money(e.annual_gross_with_bonus), help="Base pay plus bonus, before tax.")
-            st.metric("Take-home per month", money(e.take_home_monthly) + (" (est.)" if e.take_home_estimated else ""))
+            st.metric("Gross per year", money(e.annual_gross_with_bonus), help=tips.tip("gross_income", "Base pay plus bonus."))
+            st.metric("Take-home per month", money(e.take_home_monthly) + (" (est.)" if e.take_home_estimated else ""), help=tips.tip("take_home_pay"))
     if len(h.earners) > 1:
         with cols[-1]:
             st.caption("Household")
             st.metric("Gross per year", money(h.annual_gross))
-            st.metric("Take-home per month", money(h.monthly_take_home))
+            st.metric("Take-home per month", money(h.monthly_take_home), help=tips.tip("take_home_pay"))
         low = min(h.earners, key=lambda e: e.annual_gross_with_bonus)
         st.caption(f"{low.display_name} brings in {pct(h.share(low), 0)} of the household's gross income.")
     if h.uses_estimate:
@@ -299,11 +301,11 @@ def budget_summary(view: budget_service.BudgetView) -> None:
     if not s.has_income:
         st.info("Add your income on the Income tab to compare your spending with your targets.")
     top = st.columns(4)
-    top[0].metric("Take-home per month", money(s.take_home) + (" (est.)" if view.take_home_estimated else ""))
-    top[1].metric("Needs", money(s.needs), help="Spending you must make (rent, groceries, insurance) plus your debt minimums.")
-    top[2].metric("Wants", money(s.wants))
+    top[0].metric("Take-home per month", money(s.take_home) + (" (est.)" if view.take_home_estimated else ""), help=tips.tip("take_home_pay"))
+    top[1].metric("Needs", money(s.needs), help=tips.tip("needs_wants", "Needs here also include your minimum debt payments."))
+    top[2].metric("Wants", money(s.wants), help=tips.tip("needs_wants"))
     top[3].metric("Left to save", money(s.leftover),
-                  help="Take-home pay minus needs and wants. It can go to savings, extra debt payments, or be unassigned.")
+                  help=tips.tip("monthly_surplus", "It can go to savings, extra debt payments, or stay unassigned."))
     rows = []
     for b in s.buckets:
         if b.share is None:
@@ -391,7 +393,7 @@ with tabs[4]:
 
 # ----------------------------------------------------------------------- investments
 with tabs[5]:
-    st.subheader("Accounts")
+    st.subheader("Accounts", help=tips.tip("hsa", "Brokerage accounts are explained under Taxable account in Learn."))
     items_form("investment_account", ACCOUNT_COLS, "401(k), IRAs, HSA and brokerage accounts. HSAs count as health reserves; "
                "401(k)s and IRAs drive your retirement projection.", "Add an investment account")
     if not accounts:
@@ -443,7 +445,7 @@ with tabs[6]:
 
 # ----------------------------------------------------------------------------- more
 with tabs[7]:
-    st.subheader("Pre-tax payroll deductions")
+    st.subheader("Pre-tax payroll deductions", help=tips.tip("pre_tax_contribution", "Examples: 401(k), HSA and FSA contributions."))
     items_form("pre_tax_contribution", PRETAX_COLS, "Amounts taken from your paycheck before tax (401k, HSA, FSA…). They count as savings.",
                "Add a payroll deduction")
     st.subheader("Assets")
