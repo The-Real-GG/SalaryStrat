@@ -24,12 +24,12 @@ jobs:
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           test -n "$DB_URL" && test -n "$PASS"
-          URL="${DB_URL/postgresql+psycopg:/postgresql:}"
-          /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges --format=custom "$URL" -f backup.dump
+          # trim whitespace/newlines and surrounding quotes, then drop any "+driver" from the scheme
+          URL="$(printf '%s' "$DB_URL" | tr -d '\r\n' | sed -E 's/^[[:space:]"'"'"']+//; s/[[:space:]"'"'"']+$//; s#^(postgres(ql)?)\+[a-z0-9_]+://#\1://#')"
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "BACKUP_DATABASE_URL must start with postgresql:// (it starts with: ${URL%%://*}...). Re-save the secret with only the URL, no quotes, no KEY= prefix."; exit 1 ;;
+          esac
+          /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges --format=custom -d "$URL" -f backup.dump
           gpg --batch --yes --passphrase "$PASS" --pinentry-mode loopback --symmetric --cipher-algo AES256 -o "salarystrat-$(date +%F).dump.gpg" backup.dump
           rm backup.dump
-      - uses: actions/upload-artifact@v4
-        with:
-          name: salarystrat-backup
-          path: salarystrat-*.dump.gpg
-          retention-days: 30
