@@ -17,7 +17,7 @@ HISTORY_TURNS = 6                      # last messages sent back to the model
 # AGENT_MODEL / AGENT_FALLBACK_MODEL in secrets instead of editing code.
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_FALLBACK = "openai/gpt-oss-20b"
-DEFAULT_USER_LIMIT = 20
+DEFAULT_USER_LIMIT = 10
 DEFAULT_GLOBAL_LIMIT = 800            # below Groq's free requests-per-day figure for the main models; check your Limits page
 
 SYSTEM_PROMPT = (

@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 from backend.app.repositories import portfolio_repository as portfolios
 from backend.app.repositories import roth_ira_repository as iras
 from backend.app.services import analysis_service, budget_service, cascade_service, engine_adapter, ira_service, kelly_service
-from backend.app.services import scoring_service
+from backend.app.services import forecast_service, scoring_service
 from backend.app.services.errors import IncompleteProfileError
 
 MAX_CHARS = 5200          # about 1,300 tokens
-PAGES = ("dashboard", "portfolio", "cascade", "ira", "account")
+PAGES = ("dashboard", "portfolio", "cascade", "forecast", "ira", "account")
 
 
 def _m(x) -> str:
@@ -101,6 +101,31 @@ def _cascade(db: Session, uid: int, pid: int) -> list[str]:
     return out
 
 
+def _forecast(db: Session, uid: int, pid: int) -> list[str]:
+    f = forecast_service.get_forecast(db, uid, pid)
+    if not f["ready"]:
+        return ["The forecast cannot run yet: " + "; ".join(f["problems"])]
+    i, v, r = f["inputs"], f["values"], f["retirement"]
+    out = [f"Forecast of {i.paths:,} simulated futures, age {i.age} to {i.end_age}, retirement at {i.retirement_age}, in today's dollars. "
+           f"Method: {'real years 1928-2025 replayed' if i.method == 'history' else 'bell-curve model'}."]
+    out.append(f"Starting point: cash {_m(i.cash)}, investments {_m(i.invested)}, other assets {_m(i.other_assets)}, debts "
+               f"{_m(sum(d.balance for d in i.debts))}; saving {_m(i.monthly_contribution)}/mo including employer match; retirement spending "
+               f"{_m(i.retirement_spending)}/yr, other retirement income {_m(i.other_retirement_income)}/yr.")
+    out.append(f"Assumptions: stock share {_p(i.equity_share, 0)}, stocks {_p(i.stock_return, 2)} return and {_p(i.stock_volatility, 1)} volatility, "
+               f"bonds {_p(i.bond_return, 2)} and {_p(i.bond_volatility, 1)}, correlation {i.stock_bond_correlation:.2f}, cash {_p(i.cash_rate, 2)}, "
+               f"inflation {_p(i.inflation, 1)}" + (" (person edited: " + ", ".join(v["custom"]) + ")" if v["custom"] else " (defaults)") + ".")
+    a, e = f["at_retirement"], f["at_end"]
+    out.append(f"Net worth at {i.retirement_age}: poor case (10th percentile) {_m(a[10])}, 25th {_m(a[25])}, typical (median) {_m(a[50])}, "
+               f"75th {_m(a[75])}, good case (90th) {_m(a[90])}. At {i.end_age}: poor {_m(e[10])}, typical {_m(e[50])}, good {_m(e[90])}.")
+    if r["p_target"] is not None:
+        out.append(f"Retirement target {_m(r['target'])} (spending less other income, divided by 4%): chance of having it in investments and cash "
+                   f"at {i.retirement_age} is {_p(r['p_target'], 0)}.")
+    if r["p_lasts"] is not None:
+        out.append(f"Chance the money lasts to {i.end_age}: {_p(r['p_lasts'], 0)}; runs out in {_p(r['p_ran_out'], 0)} of futures"
+                   + (f", typically around age {r['median_ran_out_age']:.0f}." if r["median_ran_out_age"] else "."))
+    return out
+
+
 def _ira(db: Session, uid: int, pid: int) -> list[str]:
     rows = iras.list_iras(db, uid)
     if not rows:
@@ -115,7 +140,7 @@ def _account(db: Session, uid: int, pid: int) -> list[str]:
     return ["No financial data is shown on this page."]
 
 
-BUILDERS = {"dashboard": _dashboard, "portfolio": _portfolio, "cascade": _cascade, "ira": _ira, "account": _account}
+BUILDERS = {"dashboard": _dashboard, "portfolio": _portfolio, "cascade": _cascade, "forecast": _forecast, "ira": _ira, "account": _account}
 
 
 def build_context(db: Session, uid: int, pid: int, page: str) -> str:

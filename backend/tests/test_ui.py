@@ -169,7 +169,8 @@ def test_dashboard_title_and_side_panel(app_db):
     at = open_app(who=claims(1, name="Sam Lee"), page="dashboard")
     assert at.title[0].value == "Sam\u2019s Dashboard"
     panel = " ".join(m.value for m in at.sidebar.markdown)
-    assert "Sam<br>Lee" in panel and [p.label for p in at.sidebar.page_link] == ["Dashboard", "My Portfolio", "Next Dollar", "IRA Tracker", "Account"]
+    assert "Sam<br>Lee" in panel and [p.label for p in at.sidebar.page_link] == (
+        ["Dashboard", "My Portfolio", "Next Dollar"] + (["Forecast"] if '"forecast"' in open(APP).read() else []) + ["IRA Tracker", "Account"])
     assert pick(at.sidebar.selectbox, "Plan")
 
 

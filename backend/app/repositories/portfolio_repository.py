@@ -275,3 +275,20 @@ def delete_holding(db: Session, user_id: int, holding_id: int) -> None:
     db.delete(row)
     db.flush()
     db.expire(parent)
+
+def get_forecast_assumptions(db: Session, user_id: int, portfolio_id: int):
+    from backend.app.models.portfolio import ForecastAssumptions
+    get_portfolio(db, user_id, portfolio_id)                   # ownership check
+    return db.get(ForecastAssumptions, portfolio_id)
+
+
+def upsert_forecast_assumptions(db: Session, user_id: int, portfolio_id: int, /, **fields):
+    from backend.app.models.portfolio import ForecastAssumptions
+    return _upsert_one(db, user_id, portfolio_id, ForecastAssumptions, fields)
+
+
+def delete_forecast_assumptions(db: Session, user_id: int, portfolio_id: int) -> None:
+    row = get_forecast_assumptions(db, user_id, portfolio_id)
+    if row is not None:
+        db.delete(row)
+        db.flush()

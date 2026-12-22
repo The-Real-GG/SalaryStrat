@@ -37,6 +37,15 @@ PAGE_GUIDES = {
         "Roth IRA, 401(k)/403(b) up to the limit, then taxable investing. Each step shows the monthly amount, annual limit, "
         "estimated tax saved, and why. The tax profile tab holds state tax rate and plan details; tax figures are estimates."
     ),
+    "forecast": (
+        "FORECAST plays out thousands of possible futures for the person's net worth from today's age to a chosen end age, using their "
+        "balances, debts, monthly saving and retirement spending, and shows the range: a typical (median) path, a middle-half band and a "
+        "middle-80% band. It shows the chance of reaching a retirement target (spending divided by 4%), the chance the money lasts, and, "
+        "for any age they pick, the spread of net worth with the chance of reaching an amount they type. Amounts can be in today's "
+        "dollars. The assumptions panel holds stock and bond returns, volatility, inflation, stock share, saving, retirement age and "
+        "an option to replay real years (1928-2025). It is a model of ranges, not a prediction, and leaves out taxes and Social Security "
+        "unless entered."
+    ),
     "ira": (
         "IRA TRACKER follows each IRA's yearly contribution limit (higher from age 50), contributions so far this year, remaining "
         "room, the five-year rule for Roth withdrawals, and a withdrawal simulator."
@@ -52,6 +61,7 @@ STARTERS = {
                   "What should I do first?"],
     "portfolio": ["What should I fill in first?", "Why do my scores need this information?"],
     "cascade": ["Why is my employer match first?", "What does this plan mean for me?"],
+    "forecast": ["How do I read this chart?", "Why is the typical line below the dashed line?"],
     "ira": ["How do the IRA limits work?", "What is the five-year rule?"],
     "account": ["What does the assistant see about me?"],
 }

@@ -64,9 +64,8 @@ def _ask(uid: int, pid: int, page: str, question: str) -> None:
 def _scroll_to_newest(count: int) -> None:
     """Scroll the message list so the newest message is in view. The tiny script lives in a hidden frame; `count` is in the
     page so the frame reloads (and scrolls) whenever a message is added. If scripts are blocked the list simply stays where it was."""
-    from streamlit.components.v1 import html
     with st.container(key="agent_scroll"):
-        html(f"""<script>/* {count} */
+        st.iframe(f"""<script>/* {count} */
         (function () {{
           var tries = 0;
           function go() {{
@@ -77,7 +76,7 @@ def _scroll_to_newest(count: int) -> None:
             if (++tries < 8) setTimeout(go, 150);
           }}
           go();
-        }})();</script>""", height=0)
+        }})();</script>""", height=1)
 
 
 def _consent_view(uid: int) -> None:

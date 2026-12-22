@@ -204,6 +204,6 @@ def test_settings_have_safe_defaults(monkeypatch):
     for k in ("AGENT_ENABLED", "GROQ_API_KEY", "AGENT_MODEL", "AGENT_DAILY_LIMIT", "AGENT_GLOBAL_DAILY_LIMIT"):
         monkeypatch.delenv(k, raising=False)
     s = S.settings()
-    assert (s["enabled"], s["api_key"], s["user_limit"], s["global_limit"]) == (False, "", 20, 800)
+    assert (s["enabled"], s["api_key"], s["user_limit"], s["global_limit"]) == (False, "", 10, 800)
     monkeypatch.setenv("AGENT_DAILY_LIMIT", "junk")
-    assert S.settings()["user_limit"] == 20
+    assert S.settings()["user_limit"] == 10

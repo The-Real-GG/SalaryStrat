@@ -3,7 +3,7 @@ import streamlit as st
 
 from frontend import theme
 
-NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"), ("cascade", "Next Dollar"),
+NAV = [("dashboard", "Dashboard"), ("portfolio", "My Portfolio"), ("cascade", "Next Dollar"), ("forecast", "Forecast"),
        ("ira", "IRA Tracker"), ("account", "Account")]
 
 
@@ -16,7 +16,8 @@ def render(pages: dict, plans: dict[int, str]) -> None:
                     + f'<div class="ss-side-name">{theme.esc(first)}<br>{theme.esc(last)}</div><hr class="ss-rule">',
                     unsafe_allow_html=True)
         for key, label in NAV:
-            st.page_link(pages[key], label=label)
+            if key in pages:                                  # a page that is not registered yet is simply not listed
+                st.page_link(pages[key], label=label)
         st.markdown('<hr class="ss-rule">', unsafe_allow_html=True)
 
         ids = list(plans)

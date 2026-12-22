@@ -5,7 +5,7 @@ is a straight mapping.
 """
 from datetime import date, datetime
 
-from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.configuration.database import Base
@@ -49,6 +49,7 @@ class Portfolio(Base):
     expenses = relationship("Expenses", uselist=False, back_populates="portfolio", **CASCADE)
     tax_profile = relationship("TaxProfile", uselist=False, back_populates="portfolio", **CASCADE)
     kelly_assumptions = relationship("KellyAssumptions", uselist=False, back_populates="portfolio", **CASCADE)
+    forecast_assumptions = relationship("ForecastAssumptions", uselist=False, back_populates="portfolio", **CASCADE)
     expense_items = relationship("ExpenseItem", back_populates="portfolio", order_by="ExpenseItem.id", **CASCADE)
     cash_accounts = relationship("CashAccount", back_populates="portfolio", **CASCADE)
     debts = relationship("Debt", back_populates="portfolio", **CASCADE)
@@ -292,6 +293,42 @@ class KellyAssumptions(Base):
     equity_volatility: Mapped[float | None] = mapped_column(Rate)
     risk_free_rate: Mapped[float | None] = mapped_column(Rate)
     portfolio = relationship("Portfolio", back_populates="kelly_assumptions")
+
+
+class ForecastAssumptions(Base):
+    """The person's own settings for the net-worth forecast (Step 12). One row per plan; NULL = use the plan or the sourced default."""
+    __tablename__ = "forecast_assumptions"
+    __table_args__ = (
+        CheckConstraint("stock_return IS NULL OR (stock_return >= 0 AND stock_return <= 0.3)", name="stock_return_valid"),
+        CheckConstraint("stock_volatility IS NULL OR (stock_volatility >= 0 AND stock_volatility <= 0.8)", name="stock_vol_valid"),
+        CheckConstraint("bond_return IS NULL OR (bond_return >= 0 AND bond_return <= 0.2)", name="bond_return_valid"),
+        CheckConstraint("bond_volatility IS NULL OR (bond_volatility >= 0 AND bond_volatility <= 0.5)", name="bond_vol_valid"),
+        CheckConstraint("stock_bond_correlation IS NULL OR (stock_bond_correlation >= -1 AND stock_bond_correlation <= 1)", name="corr_valid"),
+        CheckConstraint("inflation IS NULL OR (inflation >= 0 AND inflation <= 0.15)", name="inflation_valid"),
+        CheckConstraint("cash_rate IS NULL OR (cash_rate >= 0 AND cash_rate <= 0.2)", name="cash_rate_valid"),
+        CheckConstraint("equity_share IS NULL OR (equity_share >= 0 AND equity_share <= 1)", name="equity_share_valid"),
+        CheckConstraint("monthly_contribution IS NULL OR monthly_contribution >= 0", name="contribution_nonneg"),
+        CheckConstraint("other_retirement_income IS NULL OR other_retirement_income >= 0", name="other_income_nonneg"),
+        CheckConstraint("retirement_age IS NULL OR (retirement_age >= 0 AND retirement_age <= 110)", name="retirement_age_valid"),
+        CheckConstraint("end_age IS NULL OR (end_age >= 1 AND end_age <= 110)", name="end_age_valid"),
+        CheckConstraint("method IS NULL OR method IN ('parametric','history')", name="method_valid"),
+    )
+    portfolio_id: Mapped[int] = mapped_column(_fk("portfolios.id"), primary_key=True)
+    stock_return: Mapped[float | None] = mapped_column(Rate)
+    stock_volatility: Mapped[float | None] = mapped_column(Rate)
+    bond_return: Mapped[float | None] = mapped_column(Rate)
+    bond_volatility: Mapped[float | None] = mapped_column(Rate)
+    stock_bond_correlation: Mapped[float | None] = mapped_column(Rate)
+    inflation: Mapped[float | None] = mapped_column(Rate)
+    cash_rate: Mapped[float | None] = mapped_column(Rate)
+    equity_share: Mapped[float | None] = mapped_column(Rate)
+    monthly_contribution: Mapped[float | None] = mapped_column(Money)
+    other_retirement_income: Mapped[float | None] = mapped_column(Money)
+    retirement_age: Mapped[int | None] = mapped_column(Integer)
+    end_age: Mapped[int | None] = mapped_column(Integer)
+    method: Mapped[str | None] = mapped_column(String(16))
+    redirect_debt_payments: Mapped[bool | None] = mapped_column(Boolean)
+    portfolio = relationship("Portfolio", back_populates="forecast_assumptions")
 
 
 class TaxProfile(Base):
